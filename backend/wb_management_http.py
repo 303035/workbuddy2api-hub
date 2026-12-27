@@ -1056,6 +1056,9 @@ class ManagementRoutes:
     def _route_device_token_get(self):
         return wb_management_settings.device_token_get(app, self)
 
+    def _route_device_token_account_get(self, uid):
+        return wb_management_settings.device_token_account_get(app, self, uid)
+
     def _route_device_token_put(self, uid=""):
         return wb_management_settings.device_token_put(app, self, uid=uid)
 

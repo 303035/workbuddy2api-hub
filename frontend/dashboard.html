@@ -12340,6 +12340,10 @@ html[data-ui="next"] .a2-popover:not([hidden]){
   display:inline-flex;align-items:center;justify-content:center;
 }
 .a2-pop-pills button.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.dt-badges{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+.dt-notice{margin-top:8px;font-size:12px;color:var(--dim)}
+.dt-notice summary{cursor:pointer;color:var(--warn)}
+.dt-notice-body{margin-top:6px;line-height:1.6}
 #a2AcctEditDialog{
   background:var(--panel);color:var(--fg);border:1px solid var(--line);box-shadow:var(--shadow-md);
   border-radius:16px;width:min(460px,94vw);max-height:86dvh;padding:18px 20px;margin:8vh auto auto;box-sizing:border-box;
@@ -15375,18 +15379,30 @@ html[data-ui="next"] #pageSettings .next-settings-group.active .next-settings-gr
           <div>
             <h2 class="tw-section-title">设备 Token 文件 <em id="setDeviceTokenState"></em></h2>
             <div class="tw-help">
-              国内版桌面身份会随请求发送 X-Device-Token。这里只配置文件路径；面板只显示脱敏后的来源、长度与加载状态，token 本体不会返回浏览器。留空表示不读取文件。
+              国内版桌面身份会随请求发送 X-Device-Token。支持单文件、按号目录（&lt;目录&gt;/&lt;uid&gt;.txt，缺号不回退全局）或 HTTP 推送 API；面板只显示脱敏后的来源、前缀、长度与状态，token 本体不会返回浏览器。留空表示不读取文件。
             </div>
             <div id="setDeviceTokenMeta" class="tw-help"></div>
+            <div id="setDeviceTokenBadges" class="tw-help dt-badges"></div>
+            <details id="setDeviceTokenNotice" class="dt-notice">
+              <summary>国内版 401 / 12153 与外部设备令牌说明</summary>
+              <div class="dt-notice-body">
+                近期国内版（CN）部分新 OAuth 会话在缺少真实 <code>X-Device-Token</code> 时约 20 次请求后会触发 <code>401</code> / <code>12153</code> 吊销。
+                本网关<strong>不内置、不下载</strong>官方闭源 <code>turing-sdk</code> / <code>node.exe</code> / Wine，也不会伪造假令牌；配置后仅按五层优先级透传（上限 4KB、单行可见 ASCII、双内核 5s 热读）。
+                配好真实令牌后，需对受影响的 CN 账号<strong>重新扫码 OAuth 登录</strong>一次（老会话不会自动恢复）。
+                详见 <a href="https://github.com/niyouqianma/workbuddy2api-hub/blob/main/docs/DEVICE-TOKEN.md" target="_blank" rel="noopener noreferrer">docs/DEVICE-TOKEN.md</a>。
+              </div>
+            </details>
           </div>
           <div class="tw-form-actions">
             <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--dim);flex:1;min-width:280px">
-              Token 文件路径
+              Token 文件或目录路径
               <input id="setDeviceTokenFile" type="text" placeholder="例如 /etc/workbuddy/device-token"
                      class="tw-control tw-control-compact">
             </label>
             <button onclick="saveDeviceTokenFile(this)">保存路径</button>
             <button class="sec" onclick="reloadDeviceToken(this)">重新加载</button>
+            <button class="sec" id="btnCopyDeviceTokenCurl" onclick="copyDeviceTokenCurl()">复制推送命令</button>
+            <button class="sec" id="btnClearDeviceTokenPushes" onclick="clearAllDeviceTokenPushes(this)" hidden>清空推送</button>
           </div>
         </div>
       </section>
@@ -32911,7 +32927,8 @@ async function saveBodyTimeout(btn){
 /* ---- 设备 Token 与桌面 chat 兼容 ---- */
 function applyDeviceTokenStatus(status){
   status = status || {};
-  const source = status.source === 'literal' || status.source === 'file'
+  const source = (status.source === 'literal' || status.source === 'file'
+    || status.source === 'directory' || status.source === 'push')
     ? status.source : 'none';
   const length = Number(status.length) || 0;
   const loaded = status.loaded === true;
@@ -32966,6 +32983,86 @@ function applyDeviceTokenStatus(status){
     } else {
       meta.textContent = '未配置设备 token，桌面端不会发送 X-Device-Token。支持单文件、按号目录或 PUT /settings/device-token 推送。';
     }
+  }
+
+  const badges = document.getElementById('setDeviceTokenBadges');
+  if(badges){
+    const pills = [];
+    const pill = (text, color) => '<span style="display:inline-flex;align-items:center;padding:1px 7px;border-radius:999px;font-size:11px;border:1px solid ' + color + ';color:' + color + '">' + esc(text) + '</span>';
+    const ready = status.ready === true || loaded;
+    if(source === 'none'){
+      pills.push(pill('未配置', 'var(--dim)'));
+    } else if(stale){
+      pills.push(pill('已陈旧', 'var(--warn)'));
+    } else if(ready){
+      pills.push(pill('已就绪', 'var(--accent2)'));
+    } else {
+      pills.push(pill('未就绪', 'var(--warn)'));
+    }
+    const modeLabel = {directory:'按号目录', file:'单文件', push:'HTTP 推送', literal:'全局静态', none:'无'}[status.mode || source] || source;
+    pills.push(pill('模式：' + modeLabel, 'var(--dim)'));
+    if(typeof status.token_prefix === 'string' && status.token_prefix){
+      pills.push(pill(status.token_prefix + ' (' + length + 'B)', 'var(--dim)'));
+    } else if(length > 0){
+      pills.push(pill(length + 'B', 'var(--dim)'));
+    }
+    if(pushedCount > 0){
+      pills.push(pill('按号推送：' + pushedCount, 'var(--accent2)'));
+    }
+    if(Number(status.expires_at) > 0){
+      const dt = new Date(Number(status.expires_at) * 1000);
+      pills.push(pill('TTL 至 ' + dt.toLocaleTimeString(), 'var(--dim)'));
+    }
+    pills.push(pill(status.intl_enabled === true ? '国际版：已开启' : '国际版：默认关闭', 'var(--dim)'));
+    badges.innerHTML = pills.join('');
+  }
+
+  const clearBtn = document.getElementById('btnClearDeviceTokenPushes');
+  if(clearBtn){
+    clearBtn.hidden = !(pushedCount > 0 || source === 'push');
+  }
+}
+
+async function copyDeviceTokenCurl(){
+  const origin = (typeof location !== 'undefined' && location.origin) ? location.origin : 'http://127.0.0.1:8788';
+  const cmd = 'curl -fsS -X PUT "' + origin + '/settings/device-token" -H "Authorization: Bearer <API_KEY>" -H "Content-Type: application/json" -d \'{"token":"v3:...","ttl_seconds":600}\'';
+  try {
+    if(typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function'){
+      await navigator.clipboard.writeText(cmd);
+    } else if(typeof document !== 'undefined' && document.createElement){
+      const ta = document.createElement('textarea');
+      ta.value = cmd;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      if(document.execCommand) document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    toast('已复制推送命令模板（不含真实密钥）', 'ok');
+  } catch(e) {
+    toast('复制失败，请手动复制', 'warn');
+  }
+}
+
+async function clearAllDeviceTokenPushes(btn){
+  if(typeof confirm === 'function' && !confirm('确定清空全局和全部按号 HTTP 推送的设备令牌吗？')) return;
+  if(btn) btn.disabled = true;
+  try {
+    const hdrs = (typeof authHeaders === 'function') ? authHeaders() : {};
+    const r = await fetch('/settings/device-token?all=1', {method: 'DELETE', headers: hdrs});
+    const parsed = await r.json().catch(() => ({}));
+    if(!r.ok) throw new Error((parsed && parsed.error && parsed.error.message) || ('HTTP ' + r.status));
+    if(parsed && parsed.device_token_status){
+      applyDeviceTokenStatus(parsed.device_token_status);
+    } else {
+      loadSettings();
+    }
+    toast('已清空全部推送设备令牌', 'ok');
+  } catch(e) {
+    toast('清空失败: ' + e.message, 'bad');
+  } finally {
+    if(btn) btn.disabled = false;
   }
 }
 
@@ -43440,6 +43537,18 @@ function groupLogAlerts(entries){
           <span>参与自动签到与每日任务</span>
         </label>
       </div>
+      <div class="a2-edit-field is-full" id="a2EditDeviceTokenBox" style="padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--bg)">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <span style="font-weight:600;color:var(--fg)">外部设备令牌（X-Device-Token）</span>
+          <span id="a2EditDevTokBadge" style="font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--border);color:var(--dim)">检测中…</span>
+        </div>
+        <div id="a2EditDevTokSummary" style="font-size:12px;color:var(--dim);margin-top:4px;line-height:1.5">正在检查该账号命中来源…</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">
+          <button type="button" class="sec mini" onclick="a2CheckAccountDeviceToken()">立即检查</button>
+          <button type="button" class="sec mini" onclick="a2CopyAccountDeviceTokenCurl()">复制按号推送 curl</button>
+          <button type="button" class="sec mini" id="a2EditDevTokClearBtn" onclick="a2ClearAccountDeviceToken(this)" hidden>清除该号推送</button>
+        </div>
+      </div>
     </div>
     <div class="a2-edit-foot">
       <button type="button" class="sec" id="a2EditModelsBtn" onclick="a2EditOpenDisabledModels()">禁用模型…</button>
@@ -44482,7 +44591,133 @@ function quickMatches(items, query){
     var tasksBox = document.getElementById('a2EditTasksEnabled');
     if(tasksRow) tasksRow.hidden = !!acct.apiKey;
     if(tasksBox) tasksBox.checked = !!acct.tasksEnabled;
+    var dtBadge = document.getElementById('a2EditDevTokBadge');
+    var dtSummary = document.getElementById('a2EditDevTokSummary');
+    var dtClear = document.getElementById('a2EditDevTokClearBtn');
+    if(dtBadge){ dtBadge.textContent = '检测中…'; dtBadge.style.color = 'var(--dim)'; dtBadge.style.borderColor = 'var(--border)'; }
+    if(dtSummary) dtSummary.textContent = '正在检查该账号命中来源…';
+    if(dtClear) dtClear.hidden = true;
     if(typeof dlg.showModal === 'function') dlg.showModal();
+    a2CheckAccountDeviceToken(uid);
+  }
+  function a2RenderAccountDeviceToken(status){
+    var badge = document.getElementById('a2EditDevTokBadge');
+    var summary = document.getElementById('a2EditDevTokSummary');
+    var clearBtn = document.getElementById('a2EditDevTokClearBtn');
+    if(!status || typeof status !== 'object'){
+      if(badge){ badge.textContent = '未知'; badge.style.color = 'var(--warn)'; badge.style.borderColor = 'var(--warn)'; }
+      if(summary) summary.textContent = '未能读取设备令牌状态';
+      if(clearBtn) clearBtn.hidden = true;
+      return;
+    }
+    var srcNames = {
+      account_push: '按号 HTTP 推送',
+      directory: '按号目录',
+      file: '全局文件',
+      global_push: '全局 HTTP 推送',
+      account_saved: '账号已存 deviceToken',
+      literal: '全局静态兜底',
+      none: '未命中来源'
+    };
+    var label = '未配置';
+    var color = 'var(--dim)';
+    if(status.allowed === false){
+      label = status.blocked_reason === 'cli_identity' ? 'CLI 不发送' : '国际版默认关';
+      color = 'var(--dim)';
+    } else if(status.stale === true){
+      label = '已陈旧';
+      color = 'var(--warn)';
+    } else if(status.ready === true){
+      label = '已就绪';
+      color = 'var(--accent2)';
+    } else if(status.effective_source && status.effective_source !== 'none'){
+      label = '未就绪';
+      color = 'var(--warn)';
+    }
+    if(badge){
+      badge.textContent = label;
+      badge.style.color = color;
+      badge.style.borderColor = color;
+    }
+    if(summary){
+      var parts = [];
+      parts.push('来源：' + (srcNames[status.effective_source] || status.effective_source || '未知'));
+      if(status.token_prefix){
+        parts.push(status.token_prefix + ' (' + (Number(status.length) || 0) + 'B)');
+      } else if(Number(status.length) > 0){
+        parts.push((Number(status.length) || 0) + 'B');
+      }
+      if(Number(status.expires_at) > 0){
+        parts.push('TTL 至 ' + new Date(Number(status.expires_at) * 1000).toLocaleTimeString());
+      }
+      if(status.hint){
+        parts.push(String(status.hint));
+      }
+      summary.textContent = parts.join(' · ');
+    }
+    if(clearBtn){
+      clearBtn.hidden = status.has_account_push !== true;
+    }
+  }
+  async function a2CheckAccountDeviceToken(explicitUid){
+    var uid = explicitUid || (document.getElementById('a2EditUid') && document.getElementById('a2EditUid').value) || '';
+    if(!uid) return;
+    try {
+      var hdrs = (typeof window.authHeaders === 'function') ? window.authHeaders() : {};
+      var r = await fetch('/settings/device-token/accounts/' + encodeURIComponent(uid), {cache: 'no-store', headers: hdrs});
+      var data = await r.json().catch(function(){ return {}; });
+      if(!r.ok) throw new Error((data && data.error && data.error.message) || ('HTTP ' + r.status));
+      if((document.getElementById('a2EditUid') && document.getElementById('a2EditUid').value) !== uid) return;
+      a2RenderAccountDeviceToken(data);
+    } catch(e) {
+      var badge = document.getElementById('a2EditDevTokBadge');
+      var summary = document.getElementById('a2EditDevTokSummary');
+      if(badge){ badge.textContent = '检查失败'; badge.style.color = 'var(--bad)'; badge.style.borderColor = 'var(--bad)'; }
+      if(summary) summary.textContent = '检查失败: ' + (e && e.message ? e.message : String(e));
+    }
+  }
+  async function a2CopyAccountDeviceTokenCurl(){
+    var uid = (document.getElementById('a2EditUid') && document.getElementById('a2EditUid').value) || '';
+    if(!uid) return;
+    var origin = (typeof location !== 'undefined' && location.origin) ? location.origin : 'http://127.0.0.1:8788';
+    var cmd = 'curl -fsS -X PUT "' + origin + '/settings/device-token/accounts/' + encodeURIComponent(uid) + '" -H "Authorization: Bearer <API_KEY>" -H "Content-Type: application/json" -d \'{"token":"v3:...","ttl_seconds":600}\'';
+    try {
+      if(typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function'){
+        await navigator.clipboard.writeText(cmd);
+      } else if(typeof document !== 'undefined' && document.createElement){
+        var ta = document.createElement('textarea');
+        ta.value = cmd;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        if(document.execCommand) document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      if(typeof window.toast === 'function') window.toast('已复制按号推送 curl（不含真实密钥）', 'ok');
+    } catch(e) {
+      if(typeof window.toast === 'function') window.toast('复制失败，请手动复制', 'warn');
+    }
+  }
+  async function a2ClearAccountDeviceToken(btn){
+    var uid = (document.getElementById('a2EditUid') && document.getElementById('a2EditUid').value) || '';
+    if(!uid) return;
+    if(btn) btn.disabled = true;
+    try {
+      var hdrs = (typeof window.authHeaders === 'function') ? window.authHeaders() : {};
+      var r = await fetch('/settings/device-token/accounts/' + encodeURIComponent(uid), {method: 'DELETE', headers: hdrs});
+      var data = await r.json().catch(function(){ return {}; });
+      if(!r.ok) throw new Error((data && data.error && data.error.message) || ('HTTP ' + r.status));
+      if(typeof window.toast === 'function') window.toast('已清除该账号推送令牌', 'ok');
+      await a2CheckAccountDeviceToken(uid);
+      if(typeof window.applyDeviceTokenStatus === 'function' && data && data.device_token_status){
+        window.applyDeviceTokenStatus(data.device_token_status);
+      }
+    } catch(e) {
+      if(typeof window.toast === 'function') window.toast('清除失败: ' + (e && e.message ? e.message : String(e)), 'bad');
+    } finally {
+      if(btn) btn.disabled = false;
+    }
   }
   function a2EditOpenDisabledModels(){
     var uid = document.getElementById('a2EditUid').value;
@@ -44554,6 +44789,10 @@ function quickMatches(items, query){
   window.a2OpenEditAccount = a2OpenEditAccount;
   window.a2EditOpenDisabledModels = a2EditOpenDisabledModels;
   window.a2SaveEditAccount = a2SaveEditAccount;
+  window.a2CheckAccountDeviceToken = a2CheckAccountDeviceToken;
+  window.a2CopyAccountDeviceTokenCurl = a2CopyAccountDeviceTokenCurl;
+  window.a2ClearAccountDeviceToken = a2ClearAccountDeviceToken;
+  window.a2RenderAccountDeviceToken = a2RenderAccountDeviceToken;
 })();
 </script>
 <script>

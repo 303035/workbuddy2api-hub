@@ -227,6 +227,14 @@ def device_token_get(app, handler):
     return handler._json(200, app._panel_device_token_status(app.ACCOUNTS_DIR))
 
 
+def device_token_account_get(app, handler, uid):
+    """Return redacted per-account X-Device-Token resolution diagnostics."""
+    acct = app.POOL.get(uid) if getattr(app, "POOL", None) is not None else None
+    if acct is None:
+        return handler._error(404, "account not found", "invalid_request_error")
+    return handler._json(200, wb_accounts.account_device_token_status(app.ACCOUNTS_DIR, acct))
+
+
 def device_token_put(app, handler, uid=""):
     """Accept a pushed global or per-UID device token (max 16 KiB body)."""
     import json as _json

@@ -1220,6 +1220,108 @@ def device_token_status(accounts_dir):
     }
 
 
+def account_device_token_status(accounts_dir, account):
+    """Redacted per-account X-Device-Token resolution diagnostics (5-layer order)."""
+    uid = str(getattr(account, "uid", "") or "").strip()
+    realm = str(getattr(account, "realm", "") or "").strip()
+    product = str(getattr(account, "product", "") or "workbuddy").strip()
+    is_cli = (product == wb_identity.PRODUCT_CLI)
+    acct_saved_raw = str(getattr(account, "device_token", "") or "").strip()
+    has_account_saved = valid_device_token(acct_saved_raw)
+
+    clean_uid = sanitize_device_token_uid(uid)
+    pushed = _load_pushed_device_tokens(accounts_dir) if accounts_dir else {"global": None, "accounts": {}}
+    per_entry = pushed["accounts"].get(clean_uid) if clean_uid else None
+    has_account_push = bool(per_entry and per_entry.get("token"))
+
+    allowed = (not is_cli) and device_token_allowed_for_realm(accounts_dir, realm)
+    blocked_reason = ""
+    if is_cli:
+        blocked_reason = "cli_identity"
+    elif not allowed:
+        blocked_reason = "intl_disabled"
+
+    now = time.time()
+    effective_source = "none"
+    token = ""
+    updated_at = 0
+    expires_at = 0
+    stale = False
+    hint = ""
+
+    if not allowed:
+        hint = ("CLI 身份不发送 X-Device-Token"
+                if blocked_reason == "cli_identity"
+                else "国际版默认关闭 X-Device-Token（upstream.device_token_intl=false）")
+    else:
+        try:
+            cfg = wb_settings.upstream_config(accounts_dir) if accounts_dir else {}
+        except Exception:
+            cfg = {}
+        path = str(cfg.get("device_token_file") or "").strip()
+        glob_entry = pushed.get("global")
+        per_uid_only = bool(pushed["accounts"]) and not glob_entry
+
+        if has_account_push:
+            effective_source = "account_push"
+            token = per_entry["token"]
+            updated_at = int(per_entry.get("updated_at") or 0)
+            expires_at = int(per_entry.get("expires_at") or 0)
+            stale = bool(updated_at > 0 and now - updated_at > _DEVICE_TOKEN_STALE_SECONDS)
+            hint = "命中按号 HTTP 推送（%d 字节）" % len(token) + ("，已超过 5 分钟未更新" if stale else "")
+        else:
+            file_tok, is_dir = _read_device_token_source(path, clean_uid) if path else ("", False)
+            if is_dir:
+                effective_source = "directory"
+                token = file_tok
+                if token:
+                    hint = "命中按号目录文件（%d 字节）" % len(token)
+                else:
+                    hint = "目录模式未找到该账号文件（<dir>/%s.txt），严格不回退全局" % (clean_uid or "<uid>")
+            elif path and file_tok:
+                effective_source = "file"
+                token = file_tok
+                hint = "命中全局 device_token_file（%d 字节）" % len(token)
+            elif glob_entry and glob_entry.get("token"):
+                effective_source = "global_push"
+                token = glob_entry["token"]
+                updated_at = int(glob_entry.get("updated_at") or 0)
+                expires_at = int(glob_entry.get("expires_at") or 0)
+                stale = bool(updated_at > 0 and now - updated_at > _DEVICE_TOKEN_STALE_SECONDS)
+                hint = "命中全局 HTTP 推送（%d 字节）" % len(token) + ("，已超过 5 分钟未更新" if stale else "")
+            elif has_account_saved:
+                effective_source = "account_saved"
+                token = acct_saved_raw
+                hint = "命中账号凭据里保存的 deviceToken（%d 字节）" % len(token)
+            elif not per_uid_only and valid_device_token(str(cfg.get("device_token") or "").strip()):
+                effective_source = "literal"
+                token = str(cfg.get("device_token") or "").strip()
+                hint = "命中全局静态 upstream.device_token（%d 字节）" % len(token)
+            else:
+                hint = ("存在其他账号的按号推送且无全局推送，未回退全局静态兜底"
+                        if per_uid_only
+                        else "未命中任何设备令牌来源，出站将省略 X-Device-Token")
+
+    prefix = (token[:6] + "...") if len(token) >= 10 else ""
+    return {
+        "uid": uid,
+        "realm": realm,
+        "product": product,
+        "allowed": allowed,
+        "blocked_reason": blocked_reason,
+        "effective_source": effective_source,
+        "ready": bool(allowed and token),
+        "stale": stale,
+        "length": len(token),
+        "token_prefix": prefix,
+        "updated_at": updated_at,
+        "expires_at": expires_at,
+        "has_account_push": has_account_push,
+        "has_account_saved": has_account_saved,
+        "hint": hint,
+    }
+
+
 def next_local_4am(now=None):
     """Epoch of the next local 04:00.
 

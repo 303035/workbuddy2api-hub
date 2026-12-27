@@ -647,6 +647,112 @@ class DeviceTokenV291Tests(unittest.TestCase):
         self.assertEqual(h.reply[0], 200)
         self.assertEqual(h.reply[1]["device_token_status"]["pushed_accounts"], 0)
 
+    def test_account_device_token_status_and_get_route(self):
+        import io
+        import types
+        import wb_http_auth
+        import wb_http_dispatch
+        import wb_management_http
+        import wb_management_storage
+
+        acct_cn = wb_accounts.Account({
+            "uid": "u-cn-1", "accessToken": "tok-1", "realm": "cn", "product": "workbuddy",
+            "deviceToken": "v3:saved-secret-token",
+        })
+        acct_cli = wb_accounts.Account({
+            "uid": "u-cli-1", "accessToken": "tok-2", "realm": "cn", "product": "cli",
+        })
+        acct_intl = wb_accounts.Account({
+            "uid": "u-intl-1", "accessToken": "tok-3", "realm": "intl", "product": "workbuddy",
+        })
+
+        # CLI blocked
+        st_cli = wb_accounts.account_device_token_status(self.directory, acct_cli)
+        self.assertFalse(st_cli["allowed"])
+        self.assertEqual(st_cli["blocked_reason"], "cli_identity")
+        self.assertFalse(st_cli["ready"])
+
+        # Intl default off
+        st_intl = wb_accounts.account_device_token_status(self.directory, acct_intl)
+        self.assertFalse(st_intl["allowed"])
+        self.assertEqual(st_intl["blocked_reason"], "intl_disabled")
+        self.assertFalse(st_intl["ready"])
+
+        # Account saved fallback
+        st_saved = wb_accounts.account_device_token_status(self.directory, acct_cn)
+        self.assertTrue(st_saved["ready"])
+        self.assertEqual(st_saved["effective_source"], "account_saved")
+        self.assertNotIn("v3:saved-secret-token", json.dumps(st_saved))
+
+        # Per-UID push beats everything
+        wb_accounts.set_pushed_device_token(self.directory, "v3:per-uid-push-secret", uid="u-cn-1", ttl_seconds=600)
+        st_push = wb_accounts.account_device_token_status(self.directory, acct_cn)
+        self.assertEqual(st_push["effective_source"], "account_push")
+        self.assertTrue(st_push["has_account_push"])
+        self.assertNotIn("v3:per-uid-push-secret", json.dumps(st_push))
+
+        # Directory strict no-fallback
+        wb_accounts.clear_pushed_device_token(self.directory, clear_all=True)
+        tok_dir = os.path.join(self.directory, "dt-dir")
+        os.makedirs(tok_dir)
+        wb_settings.set_upstream_config(self.directory, {"device_token_file": tok_dir})
+        st_dir_miss = wb_accounts.account_device_token_status(self.directory, acct_cn)
+        self.assertEqual(st_dir_miss["effective_source"], "directory")
+        self.assertFalse(st_dir_miss["ready"])
+        self.assertIn("不回退", st_dir_miss["hint"])
+
+        # GET /settings/device-token/accounts/<uid> route
+        pool = types.SimpleNamespace(get=lambda u: acct_cn if u == "u-cn-1" else None)
+        wb_settings.set_api_key(self.directory, "diag-key")
+        fake_app = types.SimpleNamespace(
+            ACCOUNTS_DIR=self.directory,
+            USAGE_DIR=self.directory,
+            MCP_PATH="/mcp",
+            POOL=pool,
+            PANEL=types.SimpleNamespace(valid=lambda tok: tok == "panel-ok"),
+            identify_key=lambda k: None,
+            auth_required=lambda: True,
+            cors_origin_allowed=lambda p: False,
+            _ip_blacklist_networks=lambda: [],
+            log=lambda *a, **kw: None,
+            _panel_device_token_status=wb_management_storage._panel_device_token_status,
+        )
+        wb_management_storage.initialize(fake_app)
+        wb_http_auth.initialize(fake_app)
+        wb_http_dispatch.initialize(fake_app)
+        wb_management_http.initialize(fake_app)
+
+        class FakeHandler(wb_http_dispatch.GatewayDispatch,
+                          wb_management_http.ManagementRoutes,
+                          wb_http_auth.RequestAuth):
+            def __init__(self, path, headers=None):
+                self.command = "GET"
+                self.path = path
+                self.headers = dict(headers or {})
+                self.rfile = io.BytesIO(b"")
+                self.server = types.SimpleNamespace(managed_panel=True)
+                self.reply = None
+                self.client_address = ("127.0.0.1", 12345)
+            def _apply_pinned_route(self): return True
+            def _json(self, code, data): self.reply = (code, data)
+            def _error(self, code, msg, kind=""): self.reply = (code, {"error": msg, "kind": kind})
+
+        # 401 unauthenticated
+        h = FakeHandler("/settings/device-token/accounts/u-cn-1")
+        h.do_GET()
+        self.assertEqual(h.reply[0], 401)
+        # 404 missing account
+        h = FakeHandler("/settings/device-token/accounts/nope", {"Authorization": "Bearer diag-key"})
+        h.do_GET()
+        self.assertEqual(h.reply[0], 404)
+        # 200 redacted status
+        h = FakeHandler("/settings/device-token/accounts/u-cn-1", {"Authorization": "Bearer diag-key"})
+        h.do_GET()
+        self.assertEqual(h.reply[0], 200)
+        self.assertEqual(h.reply[1]["uid"], "u-cn-1")
+        self.assertEqual(h.reply[1]["effective_source"], "directory")
+        self.assertNotIn("v3:saved-secret-token", json.dumps(h.reply[1]))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
