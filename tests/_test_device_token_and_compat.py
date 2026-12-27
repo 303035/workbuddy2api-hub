@@ -140,6 +140,33 @@ class AccountDeviceTokenTests(unittest.TestCase):
         self.assertNotIn("X-Device-Token", intl.headers())
         self.assertNotIn("X-Device-Token", cli.headers())
 
+    def test_device_token_file_accepts_sdk_length_tokens(self):
+        """#264: 官方 SDK 产出的 v3 令牌 1054-1222 字节，不能被旧 1KB 上限判空。"""
+        token_file = os.path.join(self.directory, "device-token.txt")
+        wb_settings.set_upstream_config(
+            self.directory, {"device_token_file": token_file}
+        )
+        # 实测长度：Windows 桌面端 1222 字符，Linux/Wine 1054-1066 字符。
+        for length in (1054, 1222):
+            token = "v3:" + "A" * (length - 3)
+            with open(token_file, "w", encoding="utf-8") as fh:
+                fh.write(token + "\n")
+            wb_accounts.reload_device_token(self.directory)
+            status = wb_accounts.device_token_status(self.directory)
+            self.assertTrue(status["loaded"])
+            self.assertEqual(status["length"], length)
+            self.assertEqual(
+                wb_accounts.resolve_device_token(self.directory), token
+            )
+        # 超过上限（> 4096 字节）仍整份判空，不回退到半截内容。
+        with open(token_file, "w", encoding="utf-8") as fh:
+            fh.write("v3:" + "B" * 5000)
+        wb_accounts.reload_device_token(self.directory)
+        self.assertEqual(wb_accounts.resolve_device_token(self.directory), "")
+        self.assertFalse(
+            wb_accounts.device_token_status(self.directory)["loaded"]
+        )
+
     def test_reload_and_status_are_redacted_diagnostics(self):
         token_file = os.path.join(self.directory, "device-token.txt")
         old_token = "device-secret-old-8f2c1e"

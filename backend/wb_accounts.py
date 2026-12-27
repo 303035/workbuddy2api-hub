@@ -794,7 +794,9 @@ _DEVICE_TOKEN_CACHE = {
 }
 _DEVICE_TOKEN_LOCK = threading.Lock()
 _DEVICE_TOKEN_TTL = 60
-_DEVICE_TOKEN_MAX_BYTES = 1024
+# 官方 native/turing-sdk 产出的 v3 设备令牌实测 1054–1222 字节（Linux/Wine 与
+# Windows 桌面端各不相同），1024 的上限会把文件整份判空（#264）。放宽到 4096。
+_DEVICE_TOKEN_MAX_BYTES = 4096
 
 
 def device_token_allowed_for_realm(accounts_dir, realm):

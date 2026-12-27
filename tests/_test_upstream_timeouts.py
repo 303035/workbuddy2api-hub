@@ -165,7 +165,8 @@ class DeviceTokenTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             token_file = os.path.join(directory, "device_token")
             with open(token_file, "w", encoding="utf-8") as fh:
-                fh.write("x" * 1025)
+                # 超过上限一个字节（上限见 #264：放宽到 4KB 以容纳 1054-1222 字节的 v3 令牌）
+                fh.write("x" * (wb_accounts._DEVICE_TOKEN_MAX_BYTES + 1))
             wb_settings.set_upstream_config(directory, {"device_token_file": token_file})
             self.assertEqual(wb_accounts.resolve_device_token(directory), "")
             self.assertNotIn("X-Device-Token", self.make_account(directory).headers("chat"))

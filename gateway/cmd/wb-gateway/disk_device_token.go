@@ -12,8 +12,9 @@ import (
 )
 
 const (
-	diskDeviceTokenTTL      = 60 * time.Second
-	diskDeviceTokenMaxBytes = 1024
+	diskDeviceTokenTTL = 60 * time.Second
+	// 官方 v3 设备令牌实测 1054–1222 字节，1024 上限会把整份文件判空（#264）。
+	diskDeviceTokenMaxBytes = 4096
 )
 
 type diskUpstreamDeviceConfig struct {

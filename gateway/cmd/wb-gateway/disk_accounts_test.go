@@ -307,3 +307,28 @@ func TestDiskDeviceTokenPrecedenceAndIntlOptIn(t *testing.T) {
 		t.Fatalf("expected global literal fallback, got %q", got)
 	}
 }
+
+func TestDiskDeviceTokenAcceptsSDKLengthTokens(t *testing.T) {
+	resetDiskDeviceTokenCache()
+	t.Cleanup(resetDiskDeviceTokenCache)
+	dir := t.TempDir()
+	tokFile := filepath.Join(dir, "device-token.txt")
+	// #264: 官方 native/turing-sdk 产出的 v3 令牌 1054-1222 字节，不能被旧 1KB 上限判空。
+	for _, length := range []int{1054, 1222} {
+		token := "v3:" + strings.Repeat("A", length-3)
+		if err := os.WriteFile(tokFile, []byte(token+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		resetDiskDeviceTokenCache()
+		if got := readDiskDeviceTokenFile(tokFile); got != token {
+			t.Fatalf("expected %d-byte token to load, got len=%d", length, len(got))
+		}
+	}
+	if err := os.WriteFile(tokFile, []byte("v3:"+strings.Repeat("B", 5000)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	resetDiskDeviceTokenCache()
+	if got := readDiskDeviceTokenFile(tokFile); got != "" {
+		t.Fatalf("expected oversized token to be rejected, got len=%d", len(got))
+	}
+}
