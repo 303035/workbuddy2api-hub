@@ -18,6 +18,12 @@ assert(html.includes('id="a2EditDeviceTokenBox"'), 'missing #a2EditDeviceTokenBo
 assert(html.includes('id="a2EditDevTokBadge"'), 'missing #a2EditDevTokBadge');
 assert(html.includes('id="a2EditDevTokSummary"'), 'missing #a2EditDevTokSummary');
 assert(html.includes('id="a2EditDevTokClearBtn"'), 'missing #a2EditDevTokClearBtn');
+assert(html.includes('id="setSessionHeartbeatEnabled"'), 'missing #setSessionHeartbeatEnabled');
+assert(html.includes('id="setSessionHeartbeatInterval"'), 'missing #setSessionHeartbeatInterval');
+assert(html.includes('id="setSessionHeartbeatCnOnly"'), 'missing #setSessionHeartbeatCnOnly');
+assert(html.includes('id="a2EditSessionBox"'), 'missing #a2EditSessionBox');
+assert(html.includes('id="a2EditSessionBadge"'), 'missing #a2EditSessionBadge');
+assert(html.includes('id="a2EditSessionProbeBtn"'), 'missing #a2EditSessionProbeBtn');
 
 const script = dashboardScript();
 const calls = [];
@@ -92,6 +98,8 @@ const api = new Function(script + `
     a2CheckAccountDeviceToken: window.a2CheckAccountDeviceToken,
     a2CopyAccountDeviceTokenCurl: window.a2CopyAccountDeviceTokenCurl,
     a2ClearAccountDeviceToken: window.a2ClearAccountDeviceToken,
+    a2RenderAccountSessionLifecycle: window.a2RenderAccountSessionLifecycle,
+    a2ProbeAccountSession: window.a2ProbeAccountSession,
   };
 `)();
 global.__dtToasts = toasts;
@@ -127,11 +135,12 @@ const byId = id => dom.byId(id);
 
   // 4. Account detail rendering across states
   api.a2RenderAccountDeviceToken({
-    allowed: false, blocked_reason: 'cli_identity', effective_source: 'none',
+    allowed: true, blocked_reason: '', effective_source: 'none',
     ready: false, stale: false, length: 0, token_prefix: '', expires_at: 0,
-    has_account_push: false, hint: 'CLI 身份不发送',
+    has_account_push: false, hint: 'CLI 2.192.0 起发送 X-Device-Token',
   });
-  assert.strictEqual(byId('a2EditDevTokBadge').textContent, 'CLI 不发送');
+  assert.strictEqual(byId('a2EditDevTokBadge').textContent, '未配置');
+  assert(byId('a2EditDevTokSummary').textContent.includes('CLI 2.192.0'));
   assert.strictEqual(byId('a2EditDevTokClearBtn').hidden, true);
 
   api.a2RenderAccountDeviceToken({
@@ -163,7 +172,19 @@ const byId = id => dom.byId(id);
   await api.a2ClearAccountDeviceToken({});
   assert(calls.some(c => c.method === 'DELETE' && c.url === '/settings/device-token/accounts/acct-1'));
 
-  console.log('device token panel UI assertions passed (18 checks)');
+  // 6. Session lifecycle rendering & probe
+  api.a2RenderAccountSessionLifecycle({
+    state: 'active', reported: true, lastHeartbeatAt: 1760000000,
+    nextHeartbeatAt: 1760000300, lastProbeDetail: '会话正常',
+  });
+  assert.strictEqual(byId('a2EditSessionBadge').textContent, '活跃');
+  assert(byId('a2EditSessionSummary').textContent.includes('已上报会话'));
+  api.a2RenderAccountSessionLifecycle({
+    state: 'revoked', reported: true, lastProbeDetail: 'HTTP 401：会话已失效',
+  });
+  assert.strictEqual(byId('a2EditSessionBadge').textContent, '已吊销');
+
+  console.log('device token panel UI assertions passed (24 checks)');
 })().catch(err => {
   console.error(err);
   process.exit(1);

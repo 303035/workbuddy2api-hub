@@ -1597,6 +1597,13 @@ class ManagementRoutes:
         result = wb_management_accounts.accounts_sync_profile(app, payload)
         return self._json_panel(200, result)
 
+    def _route_accounts_session_probe(self, payload):
+        try:
+            result = wb_management_accounts.accounts_session_probe(app, payload)
+        except wb_management_accounts.AccountRequestError as exc:
+            return self._error(*exc.args)
+        return self._json_panel(200, result)
+
     def _route_accounts_test(self, payload):
         return wb_management_accounts.accounts_test(app, self, payload)
 
