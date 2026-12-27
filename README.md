@@ -15,7 +15,7 @@
 > **风险提示**：2026-10-23 起上游显著收紧非官方客户端拦截；本项目仅供协议学习与个人自用，请优先使用官方客户端，勿用主账号、勿共享或转售，使用导致的限流、风控或封禁由使用者自行承担。
 
 <p align="center">
-  <a href="https://github.com/niyouqianma/workbuddy2api-hub/releases"><img src="https://img.shields.io/badge/Release-v2.9.0-2496ED?style=flat-square" alt="Version 2.9.0"></a>
+  <a href="https://github.com/niyouqianma/workbuddy2api-hub/releases"><img src="https://img.shields.io/badge/Release-v2.9.1-2496ED?style=flat-square" alt="Version 2.9.1"></a>
   <img src="https://img.shields.io/badge/Python-3.9+-blue.svg?style=flat-square" alt="Python">
   <img src="https://img.shields.io/badge/API-OpenAI_Compatible-412991?style=flat-square" alt="OpenAI API">
   <img src="https://img.shields.io/badge/Dual_Engine-Python_&_Go-0DBD8B?style=flat-square" alt="Dual Engine">
@@ -207,10 +207,12 @@ python -X utf8 tests/run_all.py
 
 ---
 
-### Unreleased
+### v2.9.1
 
-- **修复 `device_token_file` 的 1KB 上限把官方 SDK 产出的完整 v3 令牌判空（#264）**：`native/turing-sdk` 生成的真实 `v3:` 设备令牌实测 1054–1222 字节（Linux/Wine 1054–1066，Windows 桌面端 1222），超过旧上限 `1024` 时 Python `_read_device_token_file()` 与 Go `readDiskDeviceTokenFile()` 会把整个文件静默判空——外部 feeder 明明在刷新却永远读不到。两处上限统一放宽到 `4096` 字节，`docs/DEVICE-TOKEN.md` 的「≤ 1KB」同步改为「≤ 4KB」，并补充 Python / Go 测试（1054 与 1222 字节令牌可加载、超过 4096 字节仍判空）。
-- **Fix the 1KB `device_token_file` limit rejecting complete v3 tokens from the official SDK (#264)**: real `v3:` device tokens produced by `native/turing-sdk` measure 1054–1222 bytes (1054–1066 on Linux/Wine, 1222 on the Windows desktop client), so the old `1024` cap made Python `_read_device_token_file()` and Go `readDiskDeviceTokenFile()` silently treat the whole file as empty while an external feeder kept refreshing it. Both caps are raised to `4096` bytes, `docs/DEVICE-TOKEN.md` now says "≤ 4KB" instead of "≤ 1KB", and Python / Go tests cover both 1054- and 1222-byte tokens loading plus an oversized (> 4096) file still resolving to empty.
+- **修复 `device_token_file` 的 1KB 上限把官方 SDK 产出的完整 v3 令牌判空（合并 PR #265，关闭 #264）**：`native/turing-sdk` 生成的真实 `v3:` 设备令牌实测 1054–1250 字节，Python 与 Go 双内核上限统一从 `1024` 放宽到 `4096` 字节（读取留 64B 换行余量），并严格校验**单行可见 ASCII**（`0x21..0x7e`）。
+- **Fix 1KB `device_token_file` limit rejecting valid v3 SDK tokens (PR #265, fixes #264)**: Raised both Python and Go caps from `1024` to `4096` bytes (with 64B trailing-whitespace slack) and enforced single-line visible ASCII (`0x21..0x7e`).
+- **`X-Device-Token` 五层优先级、按号目录、5s 热读、双内核推送 API 与外部供给脚本**：新增按号/全局推送 API（`PUT/GET/DELETE /settings/device-token*`，落盘于 `0600` 权限 `.wb-device-tokens.state` 且排除出备份，Python/Go 双内核 5s 共读并在请求路径动态刷新、删号自动清理）；`device_token_file` 支持按号目录模式（`<dir>/<uid>.txt` → `<dir>/<uid>`，缺号严格不回退全局，登录发起读 `default.txt`）；附带零依赖外部供给脚本 `scripts/device-token/generate.cjs`（支持 `--out` 与 `--push`，不内置任何官方二进制）；看板状态卡补齐目录/推送/陈旧状态展示；修复 `tests/_test_checkin_state.py` 跨零点硬编码日期。
+- **5-layer `X-Device-Token` precedence, per-UID directory mode, 5s cache, dual-engine push API & feeder script**: Added `PUT/GET/DELETE /settings/device-token*` backed by a `0600` `.wb-device-tokens.state` store excluded from backups and hot-read every 5s by both Python and Go (with auto-cleanup on account deletion); `device_token_file` now supports directory mode (`<dir>/<uid>.txt` → `<dir>/<uid>`, strict no-fallback for missing UIDs, `default.txt` on login start); added standalone `scripts/device-token/generate.cjs` (`--out` / `--push`, no bundled official binaries); updated dashboard status display; fixed hardcoded date in `tests/_test_checkin_state.py`.
 
 ### v2.9.0
 
