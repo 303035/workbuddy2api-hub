@@ -18,7 +18,7 @@
 
 网关（Python 与 Go 双内核一致）按以下顺序读取 `X-Device-Token`：
 
-1. `upstream.device_token_file`（文件内容非空且 ≤ 1KB，进程内缓存 TTL 为 **60 秒**）
+1. `upstream.device_token_file`（文件内容非空且 ≤ 4KB，进程内缓存 TTL 为 **60 秒**）
 2. 账号凭据文件中的 `deviceToken` / `device_token`（OAuth 登录时自动持久化）
 3. `upstream.device_token`（全局静态回退）
 
@@ -33,7 +33,7 @@
 
 ## 1. 第一步：准备外部 Feeder 定时生成 token 文件
 
-网关本身不执行闭源 `turing-sdk`，也无法靠纯 Python/Go 代码随机生成有效票据。需要外部进程每 **3–4 分钟**调用官方 WorkBuddy 桌面端自带的 `native/turing-sdk`，生成真实 `v3:...` 令牌并**原子写入**一个纯文本文件（单行、去除首尾空白、≤ 1KB；先写临时文件再 `mv` / `rename`，避免读到半截内容）。
+网关本身不执行闭源 `turing-sdk`，也无法靠纯 Python/Go 代码随机生成有效票据。需要外部进程每 **3–4 分钟**调用官方 WorkBuddy 桌面端自带的 `native/turing-sdk`，生成真实 `v3:...` 令牌并**原子写入**一个纯文本文件（单行、去除首尾空白、≤ 4KB；先写临时文件再 `mv` / `rename`，避免读到半截内容）。
 
 ### 方案 A：Windows 宿主机（本机已安装官方 WorkBuddy，最简单）
 
@@ -130,7 +130,7 @@ POST /settings/device-token/reload
 
 ## 4. 验收与常见排查
 
-- **未显示已加载 / 长度为 0**：检查路径是否为绝对路径、运行网关的用户是否有读权限、文件是否为单行纯文本且 **≤ 1KB**。
+- **未显示已加载 / 长度为 0**：检查路径是否为绝对路径、运行网关的用户是否有读权限、文件是否为单行纯文本且 **≤ 4KB**。
 - **Docker 宿主机更新了但容器内不变**：如果是直接 `-v /host/file:/container/file`，宿主机用 `mv` 原子替换会导致 inode 脱钩；改用**挂载目录**或原地覆写即可。
 - **刚更新完想立刻生效**：面板点一次 **「重新加载」**（或调用 `POST /settings/device-token/reload`），不用等 60 秒 TTL 到期。
 - **多号关联提醒**：全局 `device_token_file` 会让所有非 `cli` 的 CN 账号共享同一个 `X-Device-Token`；不要为了多号去随机伪造假字符串（校验不过风险更高）。

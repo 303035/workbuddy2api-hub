@@ -207,6 +207,11 @@ python -X utf8 tests/run_all.py
 
 ---
 
+### Unreleased
+
+- **修复 `device_token_file` 的 1KB 上限把官方 SDK 产出的完整 v3 令牌判空（#264）**：`native/turing-sdk` 生成的真实 `v3:` 设备令牌实测 1054–1222 字节（Linux/Wine 1054–1066，Windows 桌面端 1222），超过旧上限 `1024` 时 Python `_read_device_token_file()` 与 Go `readDiskDeviceTokenFile()` 会把整个文件静默判空——外部 feeder 明明在刷新却永远读不到。两处上限统一放宽到 `4096` 字节，`docs/DEVICE-TOKEN.md` 的「≤ 1KB」同步改为「≤ 4KB」，并补充 Python / Go 测试（1054 与 1222 字节令牌可加载、超过 4096 字节仍判空）。
+- **Fix the 1KB `device_token_file` limit rejecting complete v3 tokens from the official SDK (#264)**: real `v3:` device tokens produced by `native/turing-sdk` measure 1054–1222 bytes (1054–1066 on Linux/Wine, 1222 on the Windows desktop client), so the old `1024` cap made Python `_read_device_token_file()` and Go `readDiskDeviceTokenFile()` silently treat the whole file as empty while an external feeder kept refreshing it. Both caps are raised to `4096` bytes, `docs/DEVICE-TOKEN.md` now says "≤ 4KB" instead of "≤ 1KB", and Python / Go tests cover both 1054- and 1222-byte tokens loading plus an oversized (> 4096) file still resolving to empty.
+
 ### v2.9.0
 
 - 请求列表的 CodeArts 行在「账号」列直接显示用户名（`user_name`），鼠标悬停显示账号名称与完整账号 ID（有备注时一并附带），不再回退显示 UID 前 8 位；按需懒加载 CodeArts 账号映射并复用缓存，拉取失败不影响请求列表刷新，非 CodeArts 行保持不变。
