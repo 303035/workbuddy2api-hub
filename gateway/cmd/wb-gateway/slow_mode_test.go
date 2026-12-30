@@ -7,15 +7,24 @@ import (
 
 func TestDiskSettingsSlowModeValidation(t *testing.T) {
 	p := &deepPolicy{}
-	valid := []byte(`{"api_keys":[],"slow_mode":{"enabled":true,"realms":["cn","codearts","CN"],"max_concurrent":2,"single_connection":true,"prefer_expiring":true}}`)
+	valid := []byte(`{"api_keys":[],"slow_mode":{"enabled":true,"realms":["cn","codearts","CN"],"max_concurrent":6,"single_connection":true,"prefer_expiring":true}}`)
 	if err := diskSettings(valid, p); err != nil {
 		t.Fatalf("valid slow_mode rejected: %v", err)
 	}
 	if !p.SlowMode.Enabled || !p.SlowMode.Active("cn") || !p.SlowMode.Active("codearts") || p.SlowMode.Active("intl") {
 		t.Fatalf("unexpected slow_mode active flags: %+v", p.SlowMode)
 	}
-	if p.SlowMode.MaxConcurrent != 2 || !p.SlowMode.SingleConnection || !p.SlowMode.PreferExpiring {
+	if p.SlowMode.MaxConcurrent != 6 || !p.SlowMode.SingleConnection || !p.SlowMode.PreferExpiring {
 		t.Fatalf("unexpected slow_mode limits: %+v", p.SlowMode)
+	}
+
+	// Upper boundary 100 accepted.
+	pMax := &deepPolicy{}
+	if err := diskSettings([]byte(`{"api_keys":[],"slow_mode":{"enabled":true,"realms":["cn"],"max_concurrent":100}}`), pMax); err != nil {
+		t.Fatalf("max_concurrent=100 rejected: %v", err)
+	}
+	if pMax.SlowMode.MaxConcurrent != 100 || pMax.SlowMode.Limit() != 100 {
+		t.Fatalf("expected MaxConcurrent=100, got %+v", pMax.SlowMode)
 	}
 
 	// Default max_concurrent=1 and single_connection=true when omitted.
@@ -30,7 +39,8 @@ func TestDiskSettingsSlowModeValidation(t *testing.T) {
 
 	// Invalid cases rejected.
 	invalid := []string{
-		`{"api_keys":[],"slow_mode":{"enabled":true,"realms":["cn"],"max_concurrent":3}}`,
+		`{"api_keys":[],"slow_mode":{"enabled":true,"realms":["cn"],"max_concurrent":0}}`,
+		`{"api_keys":[],"slow_mode":{"enabled":true,"realms":["cn"],"max_concurrent":101}}`,
 		`{"api_keys":[],"slow_mode":{"enabled":true,"realms":["unknown"]}}`,
 		`{"api_keys":[],"slow_mode":{"enabled":true,"realms":["cn"],"extra":1}}`,
 		`{"api_keys":[],"slow_mode":"on"}`,

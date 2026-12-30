@@ -47,20 +47,23 @@ global.__toasts = toasts;
    'setSlowModeState', 'setSlowModeLocked'].forEach(id => {
     assert.ok(html.includes('id="' + id + '"'), 'missing DOM id: ' + id);
   });
+  assert.ok(/<input[^>]*id="setSlowModeMaxConcurrent"[^>]*type="number"/.test(html),
+    'setSlowModeMaxConcurrent should be a number input');
 
   // 2. applySlowModeSettings populates state & locked account display.
   api.applySlowModeSettings(
-    {enabled: true, realms: ['cn', 'raccoon'], max_concurrent: 2, single_connection: true, prefer_expiring: true},
+    {enabled: true, realms: ['cn', 'raccoon'], max_concurrent: 5, single_connection: true, prefer_expiring: true},
     {cn: 'acct1234', raccoon: 'racc5678'},
   );
   assert.strictEqual(dom.byId('setSlowModeEnabled').checked, true);
   assert.strictEqual(dom.byId('setSlowModeRealmCn').checked, true);
   assert.strictEqual(dom.byId('setSlowModeRealmIntl').checked, false);
   assert.strictEqual(dom.byId('setSlowModeRealmRaccoon').checked, true);
-  assert.strictEqual(dom.byId('setSlowModeMaxConcurrent').value, '2');
+  assert.strictEqual(dom.byId('setSlowModeMaxConcurrent').value, '5');
   assert.strictEqual(dom.byId('setSlowModeSingleConn').checked, true);
   assert.strictEqual(dom.byId('setSlowModePreferExpiring').checked, true);
   assert.ok(dom.byId('setSlowModeState').textContent.includes('cn/raccoon'));
+  assert.ok(dom.byId('setSlowModeState').textContent.includes('并发≤5'));
   assert.ok(dom.byId('setSlowModeState').textContent.includes('临期优先'));
   assert.ok(dom.byId('setSlowModeLocked').textContent.includes('cn:acct1234'));
 
@@ -76,10 +79,20 @@ global.__toasts = toasts;
   assert.strictEqual(posted.length, 0);
   assert.ok(toasts.some(([, k]) => k === 'warn'));
 
-  // 5. Save sends normalized payload.
+  // 4b. Save blocks invalid max_concurrent values.
+  dom.byId('setSlowModeRealmCn').checked = true;
+  for (const bad of ['0', '101', '2.5', '']) {
+    toasts.length = 0;
+    dom.byId('setSlowModeMaxConcurrent').value = bad;
+    await api.saveSlowMode(null);
+    assert.strictEqual(posted.length, 0, 'should reject bad max_concurrent: ' + bad);
+    assert.ok(toasts.some(([, k]) => k === 'warn'), 'should warn for bad max_concurrent: ' + bad);
+  }
+
+  // 5. Save sends normalized payload with custom max_concurrent.
   dom.byId('setSlowModeRealmCn').checked = true;
   dom.byId('setSlowModeRealmCodearts').checked = true;
-  dom.byId('setSlowModeMaxConcurrent').value = '2';
+  dom.byId('setSlowModeMaxConcurrent').value = '6';
   dom.byId('setSlowModeSingleConn').checked = true;
   dom.byId('setSlowModePreferExpiring').checked = true;
   await api.saveSlowMode(null);
@@ -89,7 +102,7 @@ global.__toasts = toasts;
     slow_mode: {
       enabled: true,
       realms: ['cn', 'codearts'],
-      max_concurrent: 2,
+      max_concurrent: 6,
       single_connection: true,
       prefer_expiring: true,
     },

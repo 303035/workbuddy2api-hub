@@ -36,8 +36,11 @@ type Input struct {
 	CarryFrom string `json:"carry_from,omitempty"`
 }
 
+// SlowModeMaxConcurrentCap is the upper bound for SlowModeConfig.MaxConcurrent.
+const SlowModeMaxConcurrentCap = 100
+
 // SlowModeConfig locks each configured realm to a single active healthy account,
-// caps concurrency to 1..2, and optionally forces a single upstream connection.
+// caps per-account concurrency to 1..100, and optionally forces a single upstream connection.
 type SlowModeConfig struct {
 	Enabled          bool     `json:"enabled"`
 	Realms           []string `json:"realms"`
@@ -63,10 +66,13 @@ func (s SlowModeConfig) Active(realm string) bool {
 }
 
 func (s SlowModeConfig) Limit() int {
-	if s.MaxConcurrent >= 2 {
-		return 2
+	if s.MaxConcurrent < 1 {
+		return 1
 	}
-	return 1
+	if s.MaxConcurrent > SlowModeMaxConcurrentCap {
+		return SlowModeMaxConcurrentCap
+	}
+	return s.MaxConcurrent
 }
 
 func (s SlowModeConfig) EffectiveLimit(global, account int) int {

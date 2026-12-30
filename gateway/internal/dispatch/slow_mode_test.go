@@ -188,3 +188,70 @@ func TestSlowModePreferExpiringOrder(t *testing.T) {
 	}
 	l4.Release(200)
 }
+
+func TestSlowModeCustomConcurrencyCap(t *testing.T) {
+	pool := New()
+	now := time.Unix(1700000000, 0)
+	pool.now = func() time.Time { return now }
+
+	cfg := Config{
+		Limit:  10,
+		WaitMS: 2000,
+		Keys:   []Key{{ID: "k1", Secret: "s1", Enabled: true}},
+		Accounts: []Account{
+			{UID: "cn-a", Realm: "cn", Enabled: true, URL: "https://example.com/v2/chat/completions", Models: []string{"m1"}},
+			{UID: "cn-b", Realm: "cn", Enabled: true, URL: "https://example.com/v2/chat/completions", Models: []string{"m1"}},
+		},
+		SlowMode: SlowModeConfig{
+			Enabled:          true,
+			Realms:           []string{"cn"},
+			MaxConcurrent:    3,
+			SingleConnection: true,
+		},
+	}
+
+	// First 3 concurrent leases must all pin to cn-a.
+	held := make([]*Lease, 0, 3)
+	for i := 0; i < 3; i++ {
+		l, code, err := pool.Acquire(context.Background(), cfg, Input{Secret: "s1", Realm: "cn", Model: "m1", Session: string(rune('a' + i))}, nil)
+		if err != nil || code != 200 {
+			t.Fatalf("lease %d failed: code=%d err=%v", i, code, err)
+		}
+		if l.Account.UID != "cn-a" {
+			t.Fatalf("lease %d expected cn-a, got %s", i, l.Account.UID)
+		}
+		held = append(held, l)
+	}
+
+	// 4th request must queue on cn-a rather than waking cn-b.
+	type res struct {
+		uid string
+		err error
+	}
+	done := make(chan res, 1)
+	go func() {
+		l, _, e := pool.Acquire(context.Background(), cfg, Input{Secret: "s1", Realm: "cn", Model: "m1", Session: "d"}, nil)
+		if e != nil {
+			done <- res{err: e}
+			return
+		}
+		uid := l.Account.UID
+		l.Release(200)
+		done <- res{uid: uid}
+	}()
+
+	select {
+	case got := <-done:
+		t.Fatalf("4th request should have waited while cn-a is at cap 3, got %+v", got)
+	case <-time.After(60 * time.Millisecond):
+	}
+
+	// Releasing one slot allows the 4th request to run on cn-a.
+	held[0].Release(200)
+	got := <-done
+	if got.err != nil || got.uid != "cn-a" {
+		t.Fatalf("expected 4th request to run on cn-a after release, got %+v", got)
+	}
+	held[1].Release(200)
+	held[2].Release(200)
+}

@@ -52,21 +52,28 @@ class SlowModeSettingsTests(unittest.TestCase):
             saved = wb_settings.set_slow_mode(d, {
                 "enabled": True,
                 "realms": ["CN", "codearts", "cn"],
-                "max_concurrent": 2,
+                "max_concurrent": 5,
                 "single_connection": True,
                 "prefer_expiring": True,
             })
             self.assertEqual(saved["realms"], ["cn", "codearts"])
-            self.assertEqual(saved["max_concurrent"], 2)
+            self.assertEqual(saved["max_concurrent"], 5)
             self.assertTrue(saved["prefer_expiring"])
             self.assertTrue(wb_settings.slow_mode_for_realm(d, "cn")["active"])
             self.assertTrue(wb_settings.slow_mode_for_realm(d, "codearts")["active"])
             self.assertFalse(wb_settings.slow_mode_for_realm(d, "intl")["active"])
 
+            # Upper boundary 100 persists cleanly.
+            saved_max = wb_settings.set_slow_mode(d, {"max_concurrent": 100})
+            self.assertEqual(saved_max["max_concurrent"], 100)
+
             for bad in (
-                {"max_concurrent": 3},
                 {"max_concurrent": 0},
+                {"max_concurrent": -1},
+                {"max_concurrent": 101},
                 {"max_concurrent": True},
+                {"max_concurrent": "3"},
+                {"max_concurrent": 1.5},
                 {"realms": ["bogus"]},
                 {"enabled": "true"},
                 {"unknown": 1},
@@ -74,22 +81,23 @@ class SlowModeSettingsTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     wb_settings.set_slow_mode(d, bad)
 
-            # Management apply_options returns 400 on invalid patch, None (ok) on valid patch
+            # Management apply_options returns 400 on invalid patch, 200 on valid patch
             fake_app = mock.Mock()
             fake_app.ACCOUNTS_DIR = d
             fake_app.runtime_settings_view.return_value = {}
             h = _StubHandler()
             reply = {}
             err = wb_management_settings.apply_options(
-                fake_app, h, {"slow_mode": {"max_concurrent": 5}}, reply,
+                fake_app, h, {"slow_mode": {"max_concurrent": 101}}, reply,
             )
             self.assertEqual(err, 400)
             reply2 = {}
             err2 = wb_management_settings.apply_options(
-                fake_app, h, {"slow_mode": {"enabled": False}}, reply2,
+                fake_app, h, {"slow_mode": {"enabled": False, "max_concurrent": 6}}, reply2,
             )
             self.assertEqual(err2, 200)
             self.assertFalse(reply2["slow_mode"]["enabled"])
+            self.assertEqual(reply2["slow_mode"]["max_concurrent"], 6)
 
 
 class SlowModePoolTests(unittest.TestCase):
@@ -216,6 +224,51 @@ class SlowModePoolTests(unittest.TestCase):
             self.assertEqual(rc.pick("m1").uid, "r2")
             r1.cool_until = 0
             self.assertEqual(rc.pick("m1").uid, "r2")
+
+    def test_codearts_and_raccoon_custom_max_concurrent(self):
+        with tempfile.TemporaryDirectory(prefix="wb-slow-custom-") as d:
+            wb_settings.set_slow_mode(d, {
+                "enabled": True,
+                "realms": ["codearts", "raccoon"],
+                "max_concurrent": 3,
+                "single_connection": True,
+            })
+
+            ca = wb_codearts.CodeArtsPool(d, dict(wb_codearts.DEFAULTS))
+            c1 = wb_codearts.CodeArtsAccount({"user_id": "c1", "access_token": "t1", "expires_at": time.time() + 3600}, ca)
+            c2 = wb_codearts.CodeArtsAccount({"user_id": "c2", "access_token": "t2", "expires_at": time.time() + 3600}, ca)
+            for acc in (c1, c2):
+                acc.models = [{"id": "m1"}]
+                acc.max_concurrent = 5
+            ca.accounts = [c1, c2]
+
+            for _ in range(3):
+                picked = ca.pick("m1")
+                self.assertEqual(picked.uid, "c1")
+                self.assertTrue(ca.acquire(picked))
+            self.assertIsNone(ca.pick("m1"))
+            ca.release(c1)
+            self.assertEqual(ca.pick("m1").uid, "c1")
+            ca.release(c1)
+            ca.release(c1)
+
+            rc = wb_raccoon.RaccoonPool(d, dict(wb_raccoon.DEFAULTS))
+            r1 = wb_raccoon.RaccoonAccount({"uid": "r1", "access_token": "t1", "expires_at": time.time() + 3600}, rc)
+            r2 = wb_raccoon.RaccoonAccount({"uid": "r2", "access_token": "t2", "expires_at": time.time() + 3600}, rc)
+            for acc in (r1, r2):
+                acc.models = [{"id": "m1"}]
+                acc.max_concurrent = 5
+            rc.accounts = [r1, r2]
+
+            for _ in range(3):
+                picked = rc.pick("m1")
+                self.assertEqual(picked.uid, "r1")
+                self.assertTrue(rc.acquire(picked))
+            self.assertIsNone(rc.pick("m1"))
+            rc.release(r1)
+            self.assertEqual(rc.pick("m1").uid, "r1")
+            rc.release(r1)
+            rc.release(r1)
 
 
 class SlowModeSingleConnectionTests(unittest.TestCase):

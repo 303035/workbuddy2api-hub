@@ -1,6 +1,6 @@
 ## v2.9.6
 
-- **慢速模式 + 临期账号优先（Python + Go + 面板 UI）**：新增 `slow_mode` 设置，支持按渠道（`cn` / `intl` / `codearts` / `raccoon`）锁定单健康账号、单连接、并发上限 `≤ 2`，繁忙时排队等待不拉起第二个号（且不阻塞其他渠道）；仅在当前账号触发限流/冷却/额度耗尽/401/不可用时才顺延切换；可选 `prefer_expiring` 在首次选号/切号时优先挑积分最早到期的账号；新增 `tests/_test_slow_mode.py`、`tests/_test_slow_mode_ui.js` 与 Go `slow_mode_test.go`。
+- **慢速模式 + 临期账号优先（Python + Go + 面板 UI）**：新增 `slow_mode` 设置，支持按渠道（`cn` / `intl` / `codearts` / `raccoon`）锁定单健康账号、单连接、支持自定义单账号并发上限（`1–100`，默认 `1`），繁忙时排队等待不拉起第二个号（且不阻塞其他渠道）；仅在当前账号触发限流/冷却/额度耗尽/401/不可用时才顺延切换；可选 `prefer_expiring` 在首次选号/切号时优先挑积分最早到期的账号；新增 `tests/_test_slow_mode.py`、`tests/_test_slow_mode_ui.js` 与 Go `slow_mode_test.go`。
 - **代理槽定时健康探活与故障自动转移（#288）**：新增 `backend/wb_proxy_health.py`（已登记 `release/portable.txt`）与 `proxy_health` 设置，支持定时探活、连续失败达阈值标记为「异常」、按策略（`none` / `other_slot` / `other_slot_or_direct` / `direct`）自动转移并在恢复后自动切回原槽；新增 `POST /proxy/slots/health-check` 与面板探活条；新增 `tests/_test_proxy_health_failover.py`。
 - **OAuth 登录防 12153 与并发加固（整合 PR #289 + #290）**：未开启 `session_heartbeat` 时 `auth/state` 不再发送桌面设备在线头（`X-Device-Id` / `X-Channel-Device-Id` / `X-Device-Name`）；`poll_login` 换 token 显式 `retries=1`、入池后立即 `pop(state)`；目录模式缺 `default.txt` 时登录兜底借用 30 分钟内新鲜 `<uid>.txt`；前端 `pollLogin` 增加 60s 窗口去重与代际标记防竞态。
 - **路由调度中心（整合 PR #291）**：新增 `backend/wb_routing_order.py` 与 Go `realmFirst` 支持，支持全局与按 Key 自定义 `model_fallback` / `realm_fallback` 优先级顺序、只读试算 `POST /settings/routing/preview`、24h 统计与一级「路由调度」页面。

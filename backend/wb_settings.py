@@ -3658,7 +3658,7 @@ def set_pool_separation_enabled(accounts_dir, enabled):
 
 SLOW_MODE_KEY = "slow_mode"
 SLOW_MODE_VALID_REALMS = ("cn", "intl", "codearts", "raccoon")
-SLOW_MODE_MAX_CONCURRENT_CAP = 2
+SLOW_MODE_MAX_CONCURRENT_CAP = 100
 
 
 def slow_mode_config(accounts_dir):
@@ -3668,7 +3668,7 @@ def slow_mode_config(accounts_dir):
       {
         "enabled": bool,
         "realms": list[str],          # subset of SLOW_MODE_VALID_REALMS
-        "max_concurrent": int,        # 1 or 2
+        "max_concurrent": int,        # 1..SLOW_MODE_MAX_CONCURRENT_CAP (default 1)
         "single_connection": bool,    # enforce 1 upstream TCP/TLS conn per account
         "prefer_expiring": bool,      # pick soonest-expiring credits account first
       }
@@ -3751,7 +3751,7 @@ def set_slow_mode(accounts_dir, raw):
         if "max_concurrent" in raw:
             val = raw["max_concurrent"]
             if isinstance(val, bool) or not isinstance(val, int) or not (1 <= val <= SLOW_MODE_MAX_CONCURRENT_CAP):
-                raise ValueError("slow_mode.max_concurrent must be 1 or 2")
+                raise ValueError("slow_mode.max_concurrent must be an integer between 1 and %d" % SLOW_MODE_MAX_CONCURRENT_CAP)
             current["max_concurrent"] = val
         if "single_connection" in raw:
             if not isinstance(raw["single_connection"], bool):

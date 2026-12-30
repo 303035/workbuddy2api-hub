@@ -233,7 +233,7 @@ func diskRouting(m diskFields, p *deepPolicy) bool {
 		}
 		sm.Realms = cleaned
 		if _, hasMax := smFields["max_concurrent"]; hasMax {
-			if !smFields.read("max_concurrent", &sm.MaxConcurrent) || sm.MaxConcurrent < 1 || sm.MaxConcurrent > 2 {
+			if !smFields.read("max_concurrent", &sm.MaxConcurrent) || sm.MaxConcurrent < 1 || sm.MaxConcurrent > dispatch.SlowModeMaxConcurrentCap {
 				return false
 			}
 		}
