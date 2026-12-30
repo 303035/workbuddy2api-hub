@@ -24,6 +24,14 @@
 
 ## Partners
 
+<a href="https://familypro.io/cn/products/gpt-top-up?invite=ZYADFVRD&utm_source=workbuddy2api-hub&promo=WBAH"><img width="1280" height="160" alt="FamilyPro ChatGPT Plus Top-Up" src="docs/images/familypro_banner.jpg" /></a>
+
+FamilyPro — an AI subscription discount platform operating steadily for 3 years, offering direct ChatGPT Plus top-ups on your own account with no overseas credit card required, Alipay supported, and typical delivery in minutes. Full refund on failed top-ups and warranty against membership drops. Visit the link below for an instant 5% discount (code: `WBAH`).
+
+Direct top-up link: [Visit FamilyPro](https://familypro.io/cn/products/gpt-top-up?invite=ZYADFVRD&utm_source=workbuddy2api-hub&promo=WBAH)
+
+---
+
 <a href="https://www.ipwo.net/?ref=githubworkbuddy2apihub"><img width="5120" height="601" alt="IPWO Residential Proxies" src="https://github.com/user-attachments/assets/e74e1c0a-d60f-46df-ae2f-84cbfb796db2" /></a>
 
 IPWO dynamic residential proxies with free trial; static residential proxies starting at ¥9.9/month per IP, covering clean proxy resources across 195+ regions.

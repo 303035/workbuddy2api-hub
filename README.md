@@ -24,6 +24,14 @@
 
 ## 合作伙伴
 
+<a href="https://familypro.io/cn/products/gpt-top-up?invite=ZYADFVRD&utm_source=workbuddy2api-hub&promo=WBAH"><img width="1280" height="160" alt="FamilyPro GPT 代充" src="docs/images/familypro_banner.jpg" /></a>
+
+FamilyPro｜稳定运营 3 年的 AI 会员购买优惠平台，提供 ChatGPT Plus 原账号直充，无需海外信用卡，支持支付宝支付，通常几分钟到账。充值失败全额退款，掉会员有质保。访问产品链接直接获取 95 折优惠（优惠码：`WBAH`）。
+
+GPT代充直达链接：[访问FamilyPro官网](https://familypro.io/cn/products/gpt-top-up?invite=ZYADFVRD&utm_source=workbuddy2api-hub&promo=WBAH)
+
+---
+
 <a href="https://www.ipwo.net/?ref=githubworkbuddy2apihub"><img width="5120" height="601" alt="IPWO 住宅代理" src="https://github.com/user-attachments/assets/e74e1c0a-d60f-46df-ae2f-84cbfb796db2" /></a>
 
 IPWO动态住宅代理免费测试，静态住宅代理低至9.9元/月/条，覆盖195+地区纯净代理资源。
