@@ -641,6 +641,13 @@ def _open_upstream(payload, session_key, realm, prebuilt_body, allow_product_swi
                         exc.wb_outbound_realm = getattr(account, "realm", "")
                 except Exception:
                     pass
+                if exc.code == 407 and getattr(account, "proxy_slot", ""):
+                    notifier = getattr(app, "notify_proxy_slot_error", None)
+                    if callable(notifier):
+                        try:
+                            notifier(account.proxy_slot, exc)
+                        except Exception:
+                            pass
                 if exc.code == 429:
                     try:
                         detail = app.read_http_error(exc, 600).decode("utf-8", "replace")
@@ -1070,6 +1077,13 @@ def _open_upstream(payload, session_key, realm, prebuilt_body, allow_product_swi
                     # account, and retrying only multiplies the failed handshakes.
                     last_error = exc
                     break
+                if getattr(account, "proxy_slot", ""):
+                    notifier = getattr(app, "notify_proxy_slot_error", None)
+                    if callable(notifier):
+                        try:
+                            notifier(account.proxy_slot, exc)
+                        except Exception:
+                            pass
                 if session_key and app.POOL:
                     app.POOL.affinity.demote(session_key, account.uid)
                 if app.looks_like_local_network(exc):

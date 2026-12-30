@@ -38,6 +38,7 @@ import json
 import math
 import os
 import wb_ledger
+import wb_proxy_api
 import queue
 import random
 import secrets
@@ -479,7 +480,7 @@ class Handler(
         McpRoutes, AudioEmbeddingRoutes, MediaRoutes, ResponsesRoutes, MessagesRoutes, ChatRoutes,
         ProviderRoutes, BaseHTTPRequestHandler):
     """Shared HTTP transport with distinct management and classic protocol routes."""
-    server_version = "wb-proxy/2.9.4"
+    server_version = "wb-proxy/2.9.5"
 
 
 def agents_module():
@@ -544,7 +545,7 @@ def runtime_settings_view():
         "api_keys": keys,
         "deleted_api_keys": deleted_keys,
         **wb_management_settings.panel_options(_management_runtime),
-        "version": "2.9.4",
+        "version": "2.9.5",
     }
 
 
@@ -621,6 +622,26 @@ def _apply_cli_overrides(args):
 
 
 CREDIT_AUTO_SYNC = None
+PROXY_API_REFRESHER = None
+
+
+def refresh_proxy_slot(slot_id, force=False, reason="manual", probe=False):
+    refresher = PROXY_API_REFRESHER
+    if refresher is None:
+        refresher = wb_proxy_api.ProxyApiRefresher(
+            ACCOUNTS_DIR,
+            get_pools=lambda: POOL,
+            log=lambda msg: add_log_entry("[代理提取] %s" % msg, tag="network"),
+            prober=probe_proxy_intel,
+        )
+    return refresher.refresh_slot(slot_id, force=force, reason=reason, probe=probe)
+
+
+def notify_proxy_slot_error(slot_id, exc=None):
+    refresher = PROXY_API_REFRESHER
+    if refresher is None or not slot_id:
+        return False
+    return refresher.trigger_slot_refresh(slot_id, reason="proxy_error")
 
 
 def _bootstrap_runtime(args):
@@ -764,6 +785,15 @@ def _bootstrap_runtime(args):
     )
     if not managed:
         DEVICE_TOKEN_FEEDER.start()
+    global PROXY_API_REFRESHER
+    PROXY_API_REFRESHER = wb_proxy_api.ProxyApiRefresher(
+        ACCOUNTS_DIR,
+        get_pools=lambda: POOL,
+        log=lambda msg: add_log_entry("[代理提取] %s" % msg, tag="network"),
+        prober=probe_proxy_intel,
+    )
+    if not managed:
+        PROXY_API_REFRESHER.start()
     return api_key_generated
 
 
@@ -786,7 +816,7 @@ class GatewayServer(ThreadingHTTPServer):
                 and _GATEWAY_MANAGER is not None and _GATEWAY_MANAGER.listener is self
                 and _GATEWAY_MANAGER.state == "running" and _HYBRID_CONTROL is not None
                 and _HYBRID_CONTROL.managed_panel):
-            self._background = tuple(job for job in (SCHEDULER, CREDITS_REFRESHER, PRICING, CREDIT_AUTO_SYNC, DEVICE_TOKEN_FEEDER)
+            self._background = tuple(job for job in (SCHEDULER, CREDITS_REFRESHER, PRICING, CREDIT_AUTO_SYNC, DEVICE_TOKEN_FEEDER, PROXY_API_REFRESHER)
                                      if job is not None)
             try:
                 for job in self._background:
@@ -831,7 +861,7 @@ def _serve_forever(args):
 
 def _stop_wizard_writers():
     """Quiesce auxiliary writers before the launcher takes the data directories."""
-    jobs = [job for job in (SCHEDULER, CREDITS_REFRESHER, CREDIT_AUTO_SYNC, PRICING, UPDATES)
+    jobs = [job for job in (SCHEDULER, CREDITS_REFRESHER, CREDIT_AUTO_SYNC, PRICING, UPDATES, PROXY_API_REFRESHER)
             if job is not None]
     for job in jobs:
         job.stop()
