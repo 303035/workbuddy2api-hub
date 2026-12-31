@@ -163,6 +163,7 @@ func (d *deepEngine) buildCatalog(r *http.Request) ([]map[string]any, string, an
 			}
 		}
 	}
+	applyCatalogContextWindowOverrides(p.AccountsDir, data)
 	if hasKey && reqKey.PoolScope == "all" {
 		var mRealms []string
 		if realm == "cn" || realm == "intl" {
