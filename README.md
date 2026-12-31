@@ -15,7 +15,7 @@
 > **风险提示**：2026-10-23 起上游显著收紧非官方客户端拦截；本项目仅供协议学习与个人自用，请优先使用官方客户端，勿用主账号、勿共享或转售，使用导致的限流、风控或封禁由使用者自行承担。
 
 <p align="center">
-  <a href="https://github.com/niyouqianma/workbuddy2api-hub/releases"><img src="https://img.shields.io/badge/Release-v2.9.6-2496ED?style=flat-square" alt="Version 2.9.6"></a>
+  <a href="https://github.com/niyouqianma/workbuddy2api-hub/releases"><img src="https://img.shields.io/badge/Release-v2.9.7-2496ED?style=flat-square" alt="Version 2.9.7"></a>
   <img src="https://img.shields.io/badge/Python-3.9+-blue.svg?style=flat-square" alt="Python">
   <img src="https://img.shields.io/badge/API-OpenAI_Compatible-412991?style=flat-square" alt="OpenAI API">
   <img src="https://img.shields.io/badge/Dual_Engine-Python_&_Go-0DBD8B?style=flat-square" alt="Dual Engine">
@@ -210,10 +210,22 @@ export PYTHONPATH=backend   # PowerShell: $env:PYTHONPATH = "backend"
 python -X utf8 tests/run_all.py
 ```
 
-- 431 个套件：321 个 Python + 110 个 JS（`node` 须在 `PATH` 上）。
+- 434 个套件：323 个 Python + 111 个 JS（`node` 须在 `PATH` 上）。
 - 完整版本更新历史请参阅 [**docs/CHANGELOG.md**](https://github.com/niyouqianma/workbuddy2api-hub/blob/main/docs/CHANGELOG.md)。
 
 ---
+
+### v2.9.7
+
+- **API Key 三档号池隔离（`pool_scope`: `""` / `"media"` / `"all"`，Python + Go + 面板 UI）**：默认 `""` 仅返回聊天模型；`"media"` 仅返回对应渠道媒体模型、生图/生视频强制路由至媒体池账号并拒绝聊天路由（403）；`"all"` 合并返回聊天与媒体模型，方便无限画布等单 Key 场景；新增 `tests/_test_api_key_pool_scope.py`、`tests/_test_api_key_pool_scope_ui.js` 与 Go `key_pool_scope_test.go`。
+- **3-tier API key `pool_scope` (`""` / `"media"` / `"all"`, Python + Go + UI)**: Default `""` returns chat models only; `"media"` exposes only the realm's media models, strictly routes image/video calls to media-pool accounts, and rejects chat routes with 403; `"all"` merges chat and media models for single-key infinite-canvas setups (`_test_api_key_pool_scope.py`, `_test_api_key_pool_scope_ui.js`, `key_pool_scope_test.go`).
+- **推理直连分流（`upstream.inference_direct`，Python + Go + 面板 UI）**：新增 `upstream.inference_direct` 开关（默认关闭），开启后聊天/媒体推理请求直连上游降延迟，登录/刷新/签到/积分等账号任务仍走账号绑定代理槽；新增 `gateway/cmd/wb-gateway/inference_direct_test.go`。
+- **Direct inference routing (`upstream.inference_direct`, Python + Go + UI)**: Adds opt-in `upstream.inference_direct` (default off) to send chat/media inference traffic directly upstream for lower latency while keeping login/refresh/check-in/credit account tasks on the account's bound proxy slot (`inference_direct_test.go`).
+- **Linux `5.11.8` 模式登录与目录请求头全链路对齐**：修复开启 `cn_linux` 时 `poll_login` 与 `/v3/config` 目录拉取仍混用 Windows `5.13.2` UA 或重发 `X-Device-Token` 的问题，确保登录、换令牌、目录刷新与对话全程身份一致。
+- **Linux `5.11.8` login & catalog header alignment**: Fixes `poll_login` and `/v3/config` catalog fetches leaking Windows `5.13.2` UA or `X-Device-Token` when `cn_linux` is enabled so login, token exchange, catalog refresh, and chat share a single consistent identity.
+- **后台 `/v3/config` 目录刷新 401/12153 隔离与候选轮换**：新增 `AccountPool.representative_candidates` 最多顺延尝试 5 个候选账号，对确认吊销（`12153` / `revoked`）标 `token_expired` 落盘隔离，对瞬时 401 使用 300 秒目录级跳过缓存避免空刷死号且不影响健康聊天调度；新增 `tests/_test_linux_login_catalog_and_inference_direct.py`。
+- **Background `/v3/config` 401/12153 isolation & candidate rotation**: Adds `AccountPool.representative_candidates` (up to 5 candidates), persists `token_expired` on confirmed revocation (`12153` / `revoked`), and places transient 401 accounts into a 300s catalog-only skip cache without harming healthy chat routing (`_test_linux_login_catalog_and_inference_direct.py`).
+- **测试**：全套 **434 个套件（323 Python + 111 JS）** 与 Go 4/4 包测试全部通过。
 
 ### v2.9.6
 

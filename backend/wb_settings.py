@@ -721,6 +721,16 @@ def key_allows_model(entry, model):
 #: in practice; the cap only stops a hand-edited file from growing the
 #: per-request filter without bound.
 KEY_ACCOUNTS_MAX = 200
+KEY_POOL_SCOPES = ("", "media", "all")
+
+
+def clean_key_pool_scope(value):
+    s = str(value or "").strip().lower()
+    return s if s in KEY_POOL_SCOPES else ""
+
+
+def key_pool_scope(entry):
+    return clean_key_pool_scope((entry or {}).get("pool_scope"))
 #: Account ids are UUIDs (36 chars); the length cap leaves room for a future
 #: shorter ref without accepting arbitrary text.
 KEY_ACCOUNT_MAX_LEN = 128
@@ -822,6 +832,7 @@ def _clean_key_entry(entry):
         "realm": realm,
         "models": _clean_model_patterns(entry.get("models")),
         "accounts": _clean_account_refs(entry.get("accounts")),
+        "pool_scope": clean_key_pool_scope(entry.get("pool_scope")),
         "concurrency_limit": concurrency,
         "daily_token_limit": _clean_daily_token_limit(entry.get("daily_token_limit")),
         "credit_limit": clean_credit_limit(entry.get("credit_limit")),
@@ -885,6 +896,7 @@ def _api_keys_cached(accounts_dir, include_deleted=False):
                     "key": legacy,
                     "realm": "",
                     "models": [],
+                    "pool_scope": "",
                     "enabled": True,
                     "created_at": "",
                     "deleted_at": "",
@@ -932,6 +944,7 @@ def _retired_key_entry(old):
         "key": "",
         "realm": old.get("realm") or "",
         "models": old.get("models") or [],
+        "pool_scope": clean_key_pool_scope(old.get("pool_scope")),
         "enabled": False,
         "created_at": old.get("created_at") or "",
         "deleted_at": old.get("deleted_at") or wb_time.strftime("%Y/%m/%d %H:%M"),
@@ -2590,6 +2603,7 @@ UPSTREAM_DEFAULTS = {
     "device_token_file": "",
     "device_token_intl": False,
     "client_platform": "",
+    "inference_direct": False,
 }
 
 
@@ -2663,6 +2677,10 @@ def validate_upstream_patch(raw):
             if not isinstance(value, bool):
                 raise ValueError("%s must be a boolean" % key)
             out[key] = value
+        elif key == "inference_direct":
+            if not isinstance(value, bool):
+                raise ValueError("%s must be a boolean" % key)
+            out[key] = value
         elif key == "client_platform":
             if not isinstance(value, str):
                 raise ValueError("%s must be a string" % key)
@@ -2693,6 +2711,8 @@ def upstream_config(accounts_dir):
                      "body_timeout_by_model_effort"):
             out[key] = _clean_timeout_map(value)
         elif key == "device_token_intl":
+            out[key] = value if isinstance(value, bool) else default
+        elif key == "inference_direct":
             out[key] = value if isinstance(value, bool) else default
         elif key == "client_platform":
             out[key] = normalize_client_platform(value) if isinstance(value, str) else default

@@ -3149,6 +3149,14 @@ if(!window.__NEXT_UI__ && defaultConsoleLayout) {
     '全部号池': 'All pools',
     '文本号池': 'Text pool',
     '媒体号池': 'Media pool',
+    '号池与模型范围': 'Pool & model scope',
+    '仅对话模型（默认）': 'Chat models only (default)',
+    '仅媒体号池（/v1/models 输出媒体模型）': 'Media pool only (/v1/models lists media)',
+    '全部模型（对话 + 媒体）': 'All models (chat + media)',
+    '对话+媒体': 'Chat + Media',
+    '媒体号池 Key 的出口只能选国内版、国际版或自动': 'Media-only API key realm must be CN, Intl, or Auto',
+    '/v1/models 仅输出该出口的媒体模型；调用图/视频只走「媒体号池」账号，并禁止调用对话接口。': '/v1/models lists only media models for this realm; image/video calls use media-pool accounts only and chat endpoints are blocked.',
+    '/v1/models 同时输出对话模型与媒体模型，适合无限画布或聚合站单个 Key 接入。': '/v1/models lists both chat and media models, ideal for infinite-canvas or aggregator single-key setups.',
     '文本 / 媒体号池隔离': 'Text / media pool separation',
     '启用号池隔离': 'Enable pool separation',
     '默认关闭：所有账号都能服务文本与图片 / 视频；开启后才按号池标签限制派发。':
@@ -3565,6 +3573,11 @@ if(!window.__NEXT_UI__ && defaultConsoleLayout) {
     '已启用：剩余用量接近耗尽的组合优先调度': 'On: pairs close to their estimated limit are dispatched first',
     '已关闭剩余用量优先调度': 'Remaining-usage priority dispatch off',
     '慢速模式': 'Slow Mode',
+    '推理直连（流量分流）': 'Direct inference (traffic split)',
+    '启用推理直连': 'Enable direct inference',
+    '开启后，对话与媒体生成请求直连上游以降低延迟；登录、刷新 Token、签到、任务与查余额仍走账号绑定代理槽。': 'When enabled, chat and media inference bypass proxies to reduce latency; login, token refresh, check-in, tasks, and balance checks still use each account proxy slot.',
+    '已启用推理直连：对话/媒体直连上游，账号任务仍走代理槽': 'Direct inference enabled: chat/media connect directly while account tasks stay on proxy slots',
+    '已关闭推理直连：全部流量恢复走账号代理槽': 'Direct inference disabled: all traffic uses account proxy slots',
     '启用慢速模式': 'Enable Slow Mode',
     '目标渠道': 'Target channels',
     '单账号并发上限': 'Max concurrency per account',
@@ -6368,6 +6381,14 @@ if(!window.__NEXT_UI__ && defaultConsoleLayout) {
     "全部号池": "全部號池",
     "文本号池": "文字號池",
     "媒体号池": "媒體號池",
+    "号池与模型范围": "號池與模型範圍",
+    "仅对话模型（默认）": "僅對話模型（預設）",
+    "仅媒体号池（/v1/models 输出媒体模型）": "僅媒體號池（/v1/models 輸出媒體模型）",
+    "全部模型（对话 + 媒体）": "全部模型（對話 + 媒體）",
+    "对话+媒体": "對話+媒體",
+    "媒体号池 Key 的出口只能选国内版、国际版或自动": "媒體號池 Key 的出口只能選國內版、國際版或自動",
+    "/v1/models 仅输出该出口的媒体模型；调用图/视频只走「媒体号池」账号，并禁止调用对话接口。": "/v1/models 僅輸出該出口的媒體模型；呼叫圖/影僅走「媒體號池」帳號，並禁止呼叫對話介面。",
+    "/v1/models 同时输出对话模型与媒体模型，适合无限画布或聚合站单个 Key 接入。": "/v1/models 同時輸出對話模型與媒體模型，適合無限畫布或聚合站單一 Key 接入。",
     "文本 / 媒体号池隔离": "文字 / 媒體號池隔離",
     "启用号池隔离": "啟用號池隔離",
     "默认关闭：所有账号都能服务文本与图片 / 视频；开启后才按号池标签限制派发。":
@@ -7091,6 +7112,11 @@ if(!window.__NEXT_UI__ && defaultConsoleLayout) {
     "已启用：剩余用量接近耗尽的组合优先调度": "已啟用：剩餘用量接近耗盡的組合優先排程",
     "已关闭剩余用量优先调度": "已關閉剩餘用量優先排程",
     "慢速模式": "慢速模式",
+    "推理直连（流量分流）": "推理直連（流量分流）",
+    "启用推理直连": "啟用推理直連",
+    "开启后，对话与媒体生成请求直连上游以降低延迟；登录、刷新 Token、签到、任务与查余额仍走账号绑定代理槽。": "開啟後，對話與媒體生成請求直連上游以降低延遲；登入、重新整理 Token、簽到、任務與查餘額仍走帳號綁定代理槽。",
+    "已启用推理直连：对话/媒体直连上游，账号任务仍走代理槽": "已啟用推理直連：對話/媒體直連上游，帳號任務仍走代理槽",
+    "已关闭推理直连：全部流量恢复走账号代理槽": "已關閉推理直連：全部流量恢復走帳號代理槽",
     "启用慢速模式": "啟用慢速模式",
     "目标渠道": "目標渠道",
     "单账号并发上限": "單帳號並發上限",
@@ -16121,6 +16147,18 @@ html[data-ui="next"] #pageSettings .next-settings-group.active .next-settings-gr
           <div class="tw-form-actions cn-platform-btns" role="group" aria-label="国内版出站平台">
             <button type="button" class="sec mini is-active" id="btnCnPlatformDefault" data-cn-platform="" aria-pressed="true" onclick="setCnClientPlatform('', this)">Windows（默认）</button>
             <button type="button" class="sec mini" id="btnCnPlatformLinux" data-cn-platform="linux" aria-pressed="false" onclick="setCnClientPlatform('linux', this)">Linux 5.11.8（实验）</button>
+          </div>
+        </div>
+        <div class="cn-platform-bar" id="inferenceDirectBar">
+          <div class="cn-platform-info">
+            <span class="tw-field-label">推理直连（流量分流） <em id="setInferenceDirectState">(默认关闭)</em></span>
+            <div class="idver-sub">开启后，对话与媒体生成请求直连上游以降低延迟；登录、刷新 Token、签到、任务与查余额仍走账号绑定代理槽。</div>
+          </div>
+          <div class="tw-form-actions">
+            <label class="tw-check-row">
+              <input id="setInferenceDirect" type="checkbox" class="tw-check" onchange="saveInferenceDirect(this.checked, this)">
+              启用推理直连
+            </label>
           </div>
         </div>
         <div id="identityVersionEditor" class="tw-settings-picker" style="display:none">
@@ -32319,6 +32357,7 @@ async function loadSettings(showToast, opts){
       applyDeviceTokenStatus(data.device_token_status);
       applyDeviceTokenFeeder(data.device_token_feeder);
       applyCnClientPlatform(upstreamCfg.client_platform);
+      applyInferenceDirect(upstreamCfg.inference_direct === true);
       applyDesktopChatCompat(data.desktop_chat_compat === true);
       applySessionHeartbeat(data.session_heartbeat);
       const usageBox = document.getElementById('usageDbEnabled');
@@ -32356,6 +32395,7 @@ async function loadSettings(showToast, opts){
       stored_key: '',
       masked: k.masked || '',
       realm: k.realm || '',
+      pool_scope: k.pool_scope || '',
       models: Array.isArray(k.models) ? k.models.slice() : [],
       accounts: Array.isArray(k.accounts) ? k.accounts.slice() : [],
       concurrency_limit: parseInt(k.concurrency_limit || 0, 10) || 0,
@@ -35259,6 +35299,34 @@ async function setCnClientPlatform(platform, btn){
   }
 }
 
+function applyInferenceDirect(enabled){
+  enabled = enabled === true;
+  const el = document.getElementById('setInferenceDirect');
+  if(el) el.checked = enabled;
+  const state = document.getElementById('setInferenceDirectState');
+  if(state){
+    state.textContent = enabled ? '(已启用)' : '(默认关闭)';
+    state.style.color = enabled ? 'var(--accent2)' : 'var(--dim)';
+  }
+}
+
+async function saveInferenceDirect(enabled, input){
+  const next = enabled === true;
+  if(input) input.disabled = true;
+  try {
+    const res = await postJSON('/settings/save', { upstream: { inference_direct: next } });
+    const stored = (res && res.upstream && typeof res.upstream.inference_direct === 'boolean')
+      ? res.upstream.inference_direct : next;
+    applyInferenceDirect(stored);
+    toast(stored ? '已启用推理直连：对话/媒体直连上游，账号任务仍走代理槽' : '已关闭推理直连：全部流量恢复走账号代理槽', 'ok');
+  } catch(e) {
+    applyInferenceDirect(!next);
+    toast('保存失败: ' + e.message, 'bad');
+  } finally {
+    if(input) input.disabled = false;
+  }
+}
+
 function applyDesktopChatCompat(enabled){
   enabled = enabled === true;
   const input = document.getElementById('setDesktopChatCompat');
@@ -36397,9 +36465,11 @@ function renderKeyRows(){
       if((window.REALM_OPTIONS || []).includes('raccoon') || row.realm === 'raccoon'){
         realmChoices = realmChoices.concat([['raccoon', '固定小浣熊出口']]);
       }
-      const options = realmChoices.map(([val, lbl]) =>
-        '<option value="' + val + '"' + ((row.realm || '') === val ? ' selected' : '') + '>' + lbl + '</option>'
-      ).join('');
+      const scopeVal = row.pool_scope || '';
+      const options = realmChoices.map(([val, lbl]) => {
+        const disabledAttr = (scopeVal === 'media' && val !== '' && val !== 'cn' && val !== 'intl') ? ' disabled' : '';
+        return '<option value="' + val + '"' + ((row.realm || '') === val ? ' selected' : '') + disabledAttr + '>' + lbl + '</option>';
+      }).join('');
     return '<div class="key-card tw-api-key-card is-editing">'
         + '<div class="tw-api-edit-header">'
         +   '<div class="tw-api-edit-title">' + (row.id ? '编辑 API Key' : '新建 API Key') + '</div>'
@@ -36416,6 +36486,15 @@ function renderKeyRows(){
         +     '<select id="editKeyRealm_' + i + '" class="tw-api-input tw-api-input-fill">'
         +       options
         +       '</select>'
+        +   '</div>'
+        +   '<div>'
+        +     '<div class="tw-api-field-label">号池与模型范围</div>'
+        +     '<select id="editKeyPoolScope_' + i + '" class="tw-api-input tw-api-input-fill" onchange="onKeyPoolScopeChange(' + i + ')">'
+        +       '<option value=""' + (scopeVal === '' ? ' selected' : '') + '>仅对话模型（默认）</option>'
+        +       '<option value="media"' + (scopeVal === 'media' ? ' selected' : '') + '>仅媒体号池（/v1/models 输出媒体模型）</option>'
+        +       '<option value="all"' + (scopeVal === 'all' ? ' selected' : '') + '>全部模型（对话 + 媒体）</option>'
+        +     '</select>'
+        +     '<div id="editKeyPoolScopeHint_' + i + '" class="tw-api-muted-light" style="font-size:11px;margin-top:4px"></div>'
         +   '</div>'
         +   '<div>'
         +     '<div class="tw-api-field-label">最大并发限制 <span class="tw-api-muted-light">(选填，0 = 不限)</span></div>'
@@ -36498,6 +36577,11 @@ function renderKeyRows(){
     // 看起来像没绑上（#801）。统一走 keyRealmBadge()，与已删除 Key 列表的口径
     // 一致，并复用已有的 .realm-badge-codearts 样式。
     const realmBadge = keyRealmBadge(row.realm);
+    const poolScopeBadge = row.pool_scope === 'media'
+      ? '<span class="badge s mini" style="font-size:11px;color:var(--accent2)">媒体号池</span>'
+      : (row.pool_scope === 'all'
+        ? '<span class="badge s mini" style="font-size:11px;color:var(--accent)">对话+媒体</span>'
+        : '');
 
     const concBadge = (row.concurrency_limit && row.concurrency_limit > 0)
       ? '<span class="badge s mini" style="font-size:11px">并发上限 ' + row.concurrency_limit + '</span>'
@@ -36526,6 +36610,7 @@ function renderKeyRows(){
       +       '<span class="tw-api-key-title">' + esc(row.name || '未命名') + '</span>'
       +       statusBadge
       +       realmBadge
+      +       poolScopeBadge
       +       modelBadge
         +       accountBadge
         +       concBadge
@@ -36546,7 +36631,39 @@ function renderKeyRows(){
       + '</div>'
       + '</div>';
   }).join('');
-  API_KEY_ROWS.forEach((row, i) => { if(row._editing) renderKeyPickers(i); });
+  API_KEY_ROWS.forEach((row, i) => {
+    if(row._editing){
+      renderKeyPickers(i);
+      if(typeof onKeyPoolScopeChange === 'function') onKeyPoolScopeChange(i);
+    }
+  });
+}
+
+function onKeyPoolScopeChange(index){
+  const scopeEl = document.getElementById('editKeyPoolScope_' + index);
+  const realmEl = document.getElementById('editKeyRealm_' + index);
+  const hintEl = document.getElementById('editKeyPoolScopeHint_' + index);
+  const scope = scopeEl ? String(scopeEl.value || '') : '';
+  if(realmEl && realmEl.options){
+    for(let j = 0; j < realmEl.options.length; j++){
+      const opt = realmEl.options[j];
+      const val = String(opt.value || '');
+      const disallow = (scope === 'media' && val !== '' && val !== 'cn' && val !== 'intl');
+      opt.disabled = disallow;
+    }
+    if(scope === 'media' && realmEl.value && realmEl.value !== 'cn' && realmEl.value !== 'intl'){
+      realmEl.value = 'cn';
+    }
+  }
+  if(hintEl){
+    if(scope === 'media'){
+      hintEl.textContent = '/v1/models 仅输出该出口的媒体模型；调用图/视频只走「媒体号池」账号，并禁止调用对话接口。';
+    } else if(scope === 'all'){
+      hintEl.textContent = '/v1/models 同时输出对话模型与媒体模型，适合无限画布或聚合站单个 Key 接入。';
+    } else {
+      hintEl.textContent = '';
+    }
+  }
 }
 
 function apiKeyExampleText(kind){
@@ -36972,12 +37089,19 @@ async function saveSingleKey(index, btn){
   if(!row) return;
   const nameInput = document.getElementById('editKeyName_' + index);
   const realmSelect = document.getElementById('editKeyRealm_' + index);
+  const poolScopeSelect = document.getElementById('editKeyPoolScope_' + index);
   const keyInput = document.getElementById('editKeyValue_' + index);
     const concInput = document.getElementById('editKeyConc_' + index);
 
   const name = nameInput ? nameInput.value.trim() : (row.name || '');
   const realm = realmSelect ? realmSelect.value : (row.realm || '');
+  const poolScope = poolScopeSelect ? String(poolScopeSelect.value || '').trim().toLowerCase() : (row.pool_scope || '');
   const keyVal = keyInput ? keyInput.value.trim() : (row.key || '');
+
+  if(poolScope === 'media' && realm && realm !== 'cn' && realm !== 'intl'){
+    toast('媒体号池 Key 的出口只能选国内版、国际版或自动', 'warn');
+    return;
+  }
 
   if(!keyVal && !row.masked){
     toast('API Key 不能为空', 'warn');
@@ -36987,6 +37111,7 @@ async function saveSingleKey(index, btn){
   const snapshot = {
     name: row.name,
     realm: row.realm,
+    pool_scope: row.pool_scope,
     models: Array.isArray(row.models) ? row.models.slice() : row.models,
     accounts: Array.isArray(row.accounts) ? row.accounts.slice() : row.accounts,
     concurrency_limit: row.concurrency_limit,
@@ -36999,6 +37124,7 @@ async function saveSingleKey(index, btn){
   };
   row.name = name || '未命名';
   row.realm = realm;
+  row.pool_scope = poolScope;
   row.models = Array.isArray(row.models) ? row.models.slice() : [];
   row.accounts = Array.isArray(row.accounts) ? row.accounts.slice() : [];
     row.concurrency_limit = Math.max(0, parseInt((concInput ? concInput.value : row.concurrency_limit) || 0, 10) || 0);
@@ -37083,6 +37209,7 @@ function addApiKeyRow(){
     name: '',
     key: randomKeyValue(),
     realm: '',
+    pool_scope: '',
     models: [],
       concurrency_limit: 0,
     daily_token_limit: 0,
@@ -37202,6 +37329,7 @@ async function saveApiKeys(btn, onlyRows){
       id: row.id || '',
       name: row.name || '',
       realm: row.realm || '',
+      pool_scope: row.pool_scope || '',
       models: row.models || [],
       accounts: row.accounts || [],
         concurrency_limit: parseInt(row.concurrency_limit || 0, 10) || 0,
