@@ -254,11 +254,15 @@ class Legacy279ProfileTests(unittest.TestCase):
             self.assertNotIn("X-Device-Token", cat_hdrs)
             self.assertNotIn("X-Device-Token-Error", cat_hdrs)
 
-            # Scope isolation: intl / cli / vscode are untouched.
+            # Scope isolation: intl / vscode are untouched; CN CLI follows legacy_279.
             intl = _make_acct("u-intl", realm="intl", accounts_dir=self.tmp.name)
             self.assertEqual(intl.headers(purpose="chat")["X-Client-Version"], wb_identity.DESKTOP_VERSION_INTL)
             cli = _make_acct("u-cli", product="cli", accounts_dir=self.tmp.name)
-            self.assertEqual(cli.headers(purpose="chat")["X-Domain"], "www.codebuddy.cn")
+            cli_hdrs = cli.headers(purpose="chat")
+            self.assertEqual(cli_hdrs["X-Domain"], "copilot.tencent.com")
+            self.assertEqual(cli_hdrs["X-IDE-Version"], "2.168.2")
+            vscode = _make_acct("u-vsc", product="vscode", accounts_dir=self.tmp.name)
+            self.assertEqual(vscode.headers(purpose="chat")["X-Domain"], "www.workbuddy.cn")
 
         # Login must use WorkBuddy/5.11.3 and omit X-Device-Token & X-Device-Id even if heartbeat is on.
         pool = wb_accounts.AccountPool(self.tmp.name)
@@ -389,6 +393,87 @@ class Legacy279ProfileTests(unittest.TestCase):
         sent = json.loads(gzip.decompress(raw_body).decode("utf-8"))
         hm = json.loads(sent["extra_vars"]["harnessMetadata"])
         self.assertEqual(hm["harnessVersion"], "2.176.0")
+
+    def test_legacy_279_covers_cn_cli_account(self):
+        import gzip
+        import wb_classic_upstream
+        import wb_proxy
+
+        wb_settings.save(self.tmp.name, {
+            **wb_settings.load(self.tmp.name),
+            "upstream": {
+                **wb_settings.upstream_config(self.tmp.name),
+                "client_platform": "legacy_279",
+                "device_token_strict": True,
+                "device_token": "v3:must-not-send-cli-legacy",
+            },
+        })
+        acct = _make_acct("u-cli-leg", product="cli", accounts_dir=self.tmp.name)
+        acct.device_token = "v3:must-not-send-cli-legacy"
+        self.assertTrue(wb_identity.cn_legacy_279_enabled(self.tmp.name, "cn", "cli"))
+        self.assertEqual(wb_accounts.device_token_gate_block_reason(self.tmp.name, acct), "")
+
+        hdrs = acct.headers(purpose="chat", model="deepseek-v4.1-flash")
+        self.assertEqual(hdrs.get("X-IDE-Version"), "2.168.2")
+        self.assertEqual(hdrs.get("User-Agent"), "CLI/2.168.2 CodeBuddy/2.168.2")
+        self.assertEqual(hdrs.get("x-stainless-package-version"), "6.25.0")
+        self.assertEqual(hdrs.get("X-Domain"), "copilot.tencent.com")
+        self.assertNotIn("X-Agent-Core", hdrs)
+        self.assertNotIn("X-Device-Token", hdrs)
+        self.assertNotIn("X-Device-Token-Error", hdrs)
+
+        captured_chat = []
+
+        class _PoolStub:
+            def __init__(self, a):
+                self.a = a
+                self.affinity = type("Aff", (), {"bind": lambda *a: None, "unbind": lambda *a: None, "demote": lambda *a: None, "recent": lambda *a: []})()
+            def count_ready(self, *a, **kw): return 1
+            def pick_for_session(self, **kw): return None if kw.get("exclude") else self.a
+            def list_public(self): return []
+            def apply_daily_token_limit(self, *a, **kw): return {}
+            def apply_daily_credit_limit(self, *a, **kw): return {}
+            def apply_model_daily_token_limit(self, *a, **kw): return {}
+            def apply_reserve_credits(self, *a, **kw): return {}
+            def apply_remaining_weights(self, w=None): return w or {}
+
+        def fake_urlopen(req, timeout=30, proxy="", **kwargs):
+            captured_chat.append((req.data, dict(req.header_items())))
+            return _FakeResp({"ok": True})
+
+        saved_pool = wb_proxy.POOL
+        saved_dir = wb_proxy.ACCOUNTS_DIR
+        wb_proxy.POOL = _PoolStub(acct)
+        wb_proxy.ACCOUNTS_DIR = self.tmp.name
+        try:
+            with mock.patch.object(wb_accounts, "urlopen", side_effect=fake_urlopen), \
+                 mock.patch.object(wb_classic_upstream.wb_go_outbound, "_control", None):
+                resp, _a, _e = wb_proxy.open_upstream(
+                    {"model": "deepseek-v4.1-flash", "messages": [{"role": "user", "content": "hi"}]},
+                    target_realm="cn",
+                )
+                resp.close()
+        finally:
+            wb_proxy.POOL = saved_pool
+            wb_proxy.ACCOUNTS_DIR = saved_dir
+
+        raw_body, req_hdrs = captured_chat[0]
+        lower_hdrs = {k.lower(): v for k, v in req_hdrs.items()}
+        self.assertEqual(lower_hdrs.get("content-encoding"), "gzip")
+        sent = json.loads(gzip.decompress(raw_body).decode("utf-8"))
+        self.assertEqual(sent.get("cache_retention"), "long")
+        self.assertNotIn("extra_vars", sent)
+
+        captured_ref = []
+        def fake_ref(req, timeout=30, proxy="", **kwargs):
+            captured_ref.append(dict(req.header_items()))
+            return _FakeResp({"code": 0, "data": {"accessToken": "new-tok", "expiresIn": 3600}})
+        with mock.patch.object(wb_accounts, "urlopen", side_effect=fake_ref):
+            acct.refresh()
+        ref_hdrs = {k.lower(): v for k, v in captured_ref[0].items()}
+        self.assertEqual(ref_hdrs.get("user-agent"), "WorkBuddy/5.11.3")
+        self.assertEqual(ref_hdrs.get("x-domain"), "copilot.tencent.com")
+        self.assertNotIn("x-device-token", ref_hdrs)
 
 
 class DeviceTokenStrictAndPriceTagTests(unittest.TestCase):

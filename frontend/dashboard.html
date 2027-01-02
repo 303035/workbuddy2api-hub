@@ -16193,7 +16193,7 @@ html[data-ui="next"] #pageSettings .next-settings-group.active .next-settings-gr
         <div class="cn-platform-bar" id="cnClientPlatformBar">
           <div class="cn-platform-info">
             <span class="tw-field-label">国内版（CN）出站平台 <em id="setCnClientPlatformState">(默认 Windows)</em></span>
-            <div class="idver-sub">仅影响 CN 桌面身份；可在 5.13.2 默认画像、v2.7.9 经典画像（5.11.3 / 真实 OS / 免 extra_vars 与 X-Device-Token）与 Linux 5.11.8 实验模式间一键切换。</div>
+            <div class="idver-sub">v2.7.9 经典覆盖 CN 桌面端（5.11.3）与 CN CLI（2.168.2），免 extra_vars 与 X-Device-Token；Linux 5.11.8 仅影响 CN 桌面身份。</div>
           </div>
           <div class="tw-form-actions cn-platform-btns" role="group" aria-label="国内版出站平台">
             <button type="button" class="sec mini is-active" id="btnCnPlatformDefault" data-cn-platform="" aria-pressed="true" onclick="setCnClientPlatform('', this)">Windows（默认）</button>
@@ -35483,7 +35483,7 @@ async function setCnClientPlatform(platform, btn){
     toast(stored === 'linux'
       ? '已切换 CN 出站平台：Linux 5.11.8（实验性，免 X-Device-Token）'
       : stored === 'legacy_279'
-        ? '已切换 CN 出站画像：v2.7.9 经典模式（5.11.3，免 extra_vars / X-Device-Token，重登后完全生效）'
+        ? '已切换 CN 出站画像：v2.7.9 经典模式（桌面 5.11.3 / CLI 2.168.2，免 extra_vars / X-Device-Token，重登后完全生效）'
         : '已恢复 CN 默认出站平台（Windows 5.13.x）', 'ok');
   } catch(e) {
     toast('切换失败: ' + e.message, 'bad');

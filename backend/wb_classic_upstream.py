@@ -703,7 +703,7 @@ def _open_upstream(payload, session_key, realm, prebuilt_body, allow_product_swi
             )
             cn_legacy_identity = (
                 account.realm == "cn"
-                and account.product == wb_identity.PRODUCT_DESKTOP
+                and account.product in (wb_identity.PRODUCT_DESKTOP, wb_identity.PRODUCT_CLI)
                 and wb_identity.cn_legacy_279_enabled(
                     getattr(account, "accounts_dir", None), account.realm, account.product)
             )
@@ -731,7 +731,8 @@ def _open_upstream(payload, session_key, realm, prebuilt_body, allow_product_swi
                     turn_request_id=req_headers.get("X-Conversation-Request-ID"),
                 )
             attempt_data = app.encode_upstream_body(attempt_body)
-            if (cli_identity or vscode_identity or desktop_compat or cn_linux_identity) and not cn_legacy_identity:
+            if cli_identity or vscode_identity or (
+                    (desktop_compat or cn_linux_identity) and not cn_legacy_identity):
                 attempt_data = wb_identity.gzip_body(attempt_data)
                 req_headers["Content-Encoding"] = wb_identity.REQUEST_CONTENT_ENCODING
             req = urllib.request.Request(chat_url, data=attempt_data, method="POST",
